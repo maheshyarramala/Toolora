@@ -20,12 +20,22 @@ Toolora is delivered through structured product phases to ensure every released 
 | **Phase 14** | **Final QA, Security, Performance & Launch:** Chromium smoke E2E, critical axe-core homepage accessibility gate, production bundle budgets, Cloudflare Pages security/cache headers, and optional credential-gated deployment. Firefox/WebKit, full accessibility review, and real-user Core Web Vitals remain follow-up work. | **CI Verified** — both production quality-gates and Chromium browser-QA workflows passed for the Phase 15 implementation commit. Cloudflare deployment was skipped because deployment credentials are not configured; launch is not verified. |
 
 
-## Phase 15 — Advanced Data Studio (initial implementation)
+## Phase 15 — Advanced Data Studio
 
-Added a new Advanced Data Studio without replacing the existing Phase 6 data tools. The workspace includes CSV profiling and column statistics, exact duplicate detection/removal, pivot-style grouping and grouped-sum bar charts, filtering and cleanup, formula-safe CSV export, JSON/SQL export, JSON formatting and JSON-to-XLSX export, XML validation, Excel worksheet/formula metadata inspection, first-sheet workbook comparison, and JSON export from loaded spreadsheet data. CSV parsing uses PapaParse worker mode with a 50 MiB file cap and a 100,000-row retained-data cap. Formula and macro execution is disabled.
+**Implementation complete; automated CI verification pending for this commit.** Advanced Data Studio (#111) extends the existing Phase 6 data tools and preserves their routes and behavior.
 
-**Known follow-up work:** SQLite WASM table browsing/query runner, full interactive JSON/XML tree editing, and full multi-sheet Excel comparison are not complete in this initial implementation. See [docs/ADVANCED_DATA_STUDIO.md](docs/ADVANCED_DATA_STUDIO.md).
+Implemented scope:
+- CSV profiler and column statistics; pivot grouping and grouped-sum bar charts; exact duplicate detection/removal; whitespace cleaning; column-scoped filtering and sorting; bounded large-CSV preview.
+- Formula-injection-safe CSV, JSON, and SQL exports.
+- Recursive JSON tree editing (scalar updates, add/remove object properties and array items) with JSON-to-XLSX and JSON download.
+- Recursive XML tree editing (element names, attributes, text and child elements) with safe serialization/export. DOCTYPE/entity declarations are rejected.
+- SQLite 3 database table listing and read-only query runner using a pinned sql.js WebAssembly runtime loaded on demand inside a dedicated Web Worker. Only one SELECT/WITH/EXPLAIN or approved inspection PRAGMA is allowed; write/schema/transaction statements and chained queries are blocked.
+- Excel inspection across all worksheets, formula address/source/cached-value listing without formula execution, comparison of worksheet names/row contents/formula counts across two workbooks, and exports to sheet-keyed or row-oriented JSON.
+- Existing Phase 6 Data Validator (#47) remains the dedicated validation tool.
 
+Resource and privacy boundaries: CSV/Excel/SQLite files are limited to 50 MiB; CSV is capped at 100,000 retained rows and 500 columns; SQLite results display at most 1,000 rows. Selected files are not uploaded. SQLite's pinned WASM runtime is fetched from cdnjs on first use; database bytes stay in the worker. Formula and VBA execution is disabled.
+
+See [Advanced Data Studio implementation notes](docs/ADVANCED_DATA_STUDIO.md). Known limitations include no SQLite write-back, database editing, encryption support, query cancellation or large-database streaming; XML comments/processing instructions/mixed-content ordering are not preserved; Excel comparison does not compare styles or advanced workbook objects.
 
 ## Repository audit — 2026-12-11
 
@@ -34,12 +44,12 @@ This status was reconciled against the current `main` branch, `README.md`, `TOOL
 - **Phases 1–11 and 13:** recorded as completed in the roadmap and supported by the current README/registry documentation.
 - **Phase 12:** implementation is complete and Media Studio (#109) is registered as available. Real-browser codec/device verification remains outstanding; this is a validation follow-up, not a missing implementation.
 - **Phase 14:** both GitHub Actions workflows passed on the Phase 15 implementation commit (production quality gates and Chromium browser QA). Cloudflare Pages deployment was skipped because `CLOUDFLARE_API_TOKEN` and/or `CLOUDFLARE_ACCOUNT_ID` are not configured. Therefore CI is verified, but deployment/launch is not.
-- **Phase 15:** initial Advanced Data Studio beta is present and CI-verified; it is not complete. SQLite WASM browsing/query execution, full JSON/XML tree editing, dedicated XLSX-to-JSON export, and full multi-sheet Excel comparison remain open.
-- **Tool-count discrepancy:** `README.md` currently claims 111 tools, while `TOOL_REGISTRY.md` is headed 110 tools and enumerates tools #1–#110. Reconcile the count and ensure the Phase 15 workspace is represented consistently in the registry before claiming 111 available tools.
+- **Phase 15:** Advanced Data Studio implementation is complete in source and includes SQLite WASM read-only browsing/querying, editable JSON/XML trees, multi-sheet Excel comparison/formula inspection, and workbook JSON exports. Automated CI verification for the latest implementation commit is pending.
+- **Tool count:** reconciled to 111 available tools; `TOOL_REGISTRY.md` now includes Advanced Data Studio (#111).
 
 ### Current delivery summary
 
 - **Completed implementation phases:** 1–11 and 13.
 - **Completed implementation with validation follow-up:** 12.
 - **CI-verified infrastructure phase; deployment not verified:** 14.
-- **In progress:** 15.
+- **Implemented; CI verification pending:** 15.
