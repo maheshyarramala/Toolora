@@ -48,7 +48,7 @@ export default function DocumentStudioTool({ tool }: { tool: ToolDefinition }) {
   const rendered = useMemo(() => renderSafeMarkdown(markdown), [markdown]);
   const plainText = useMemo(
     () => markdown
-      .replace(/![.*?\]\(.*?\)/g, '')
+      .replace(/!\\[.*?\\]\\(.*?\\)/g, '')
       .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
       .replace(/[*_`>#|~-]/g, ' ')
       .replace(/\s+/g, ' ')
