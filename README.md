@@ -6,7 +6,7 @@ Toolora is a free, privacy-first, browser-based online tools platform designed t
 
 ---
 
-## Current Status: Phase 13 Completed — 110 Tools Implemented Across 12 Categories
+## Current Status: 110 Tools Implemented Across 12 Categories — Phase 14 QA Implementation in Progress
 
 - **Phase 1 (Completed):** Brand identity, design system, light/dark/system themes, responsive homepage, header & mobile drawer, footer, global search (`Ctrl/Cmd + K`), all 12 category pages, initial 106-tool registry, recently viewed tools (`localStorage`), SEO metadata, sitemap, robots.txt, and base tests.
 - **Phase 2 (Completed):** Reusable Tool Engine (`FileUploader`, `ProcessingStatusBar`, `OutputPanel`, `ToolWorkspace`), centralized `fileValidationService` with binary magic-byte signature verification, `fileService` with sanitized filenames, Blob URL lifecycle manager (`ObjectUrlManager`), multi-file ZIP packaging (`JSZip`), 8-state `useProcessingLifecycle` hook, reusable Web Worker runner (`workerClient`, `workerProtocol`, `useWorkerTask`), and full source ESLint linting.
@@ -22,7 +22,7 @@ Toolora is a free, privacy-first, browser-based online tools platform designed t
 - **Phase 12 (Completed):** Media Studio (#109) adds on-demand browser-local audio/video conversion, compression, trimming, merging, mute, rotation, speed, audio extraction, GIFs, frame export, thumbnails, and metadata. Mediabunny uses browser-native codecs, so support varies by device; processing re-encodes and may produce larger output. Embedded subtitle extraction is not supported; real-browser codec verification remains on the deployment checklist.
 - **Phase 13 (Completed):** Document Studio (#110) provides browser-local Markdown writing and editing, formal letter/report/meeting/resume templates, safe HTML import and sanitized preview, text/Markdown/HTML export, typography/page-size controls, and browser print-to-PDF. DOCX editing is intentionally not claimed; documents are not uploaded or stored automatically.
 
-**Next:** Phase 14 final QA, browser compatibility, accessibility, performance, and Cloudflare Pages production verification.
+**Phase 14 (Implementation Added; CI Validation Pending):** Chromium browser smoke tests for homepage, tool directory, PDF Merger, and Document Studio; axe-core critical accessibility gate; production bundle budgets; Cloudflare Pages security/cache headers; and optional automated Pages deployment when repository credentials are configured. See [Phase 14 QA notes](./docs/PHASE14_FINAL_QA.md). Deployment is not claimed until Cloudflare reports a successful deployment.
 
 ## Core Principles
 
@@ -66,7 +66,8 @@ The static bundle is generated in `dist/`.
 ## Documentation Index
 
 - [`PROJECT_ARCHITECTURE.md`](./PROJECT_ARCHITECTURE.md) — Directory structure, routing, state, and how to add tools/categories.
-- [`DEVELOPMENT_ROADMAP.md`](./DEVELOPMENT_ROADMAP.md) — 10-phase delivery plan.
+- [`DEVELOPMENT_ROADMAP.md`](./DEVELOPMENT_ROADMAP.md) — Product phases and delivery status.
+- [`docs/PHASE14_FINAL_QA.md`](./docs/PHASE14_FINAL_QA.md) — Browser QA, security headers, bundle budgets, and Cloudflare deployment configuration.
 - [`TOOL_REGISTRY.md`](./TOOL_REGISTRY.md) — Complete list of all 110 tools and status tracking.
 - [`docs/PHOTO_EDITOR_STUDIO.md`](./docs/PHOTO_EDITOR_STUDIO.md) — Photo editor library choice, licensing, privacy, and limitations.
 - [`docs/MEDIA_STUDIO.md`](./docs/MEDIA_STUDIO.md) — Media Studio library licenses, codec limits, supported operations, and resource constraints.
