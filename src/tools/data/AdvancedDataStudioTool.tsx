@@ -107,8 +107,8 @@ export default function AdvancedDataStudioTool({ tool }: { tool: ToolDefinition 
     else if (name.endsWith('.xml')) { if (file.size > ADVANCED_CSV_MAX_BYTES) { setError('XML file exceeds the 50 MB safety limit.'); return; } void file.text().then((text) => { setXmlText(text); setMode('xml'); setFileName(file.name); }); }
     else if (name.endsWith('.db') || name.endsWith('.sqlite') || name.endsWith('.sqlite3')) {
       setBusy(true); setSqlError(''); setSqlResults([]);
-      void openSqliteReadOnly(file).then(({ database, tables }) => {
-        setSqliteDatabase(database); setSqliteTables(tables);
+      void openSqliteReadOnly(file).then((session) => {
+        setSqliteDatabase(session); setSqliteTables(session.tables);
         setSqliteSummary(`Opened SQLite 3 database in read-only workspace · ${tables.length} tables found.`);
         setMode('sqlite'); setFileName(file.name);
       }).catch((err) => setError(err instanceof Error ? err.message : 'Unable to open SQLite database.'))
