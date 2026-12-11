@@ -22,6 +22,9 @@ const ACTIVE_MEDIA_STUDIO_PRIVACY_NOTE =
 const ACTIVE_SECURITY_PRIVACY_NOTE =
   'Runs 100% locally in your browser using native Web Crypto APIs and local header inspection. Passwords, keys, checksums, and files are never stored or transmitted.';
 
+const ACTIVE_ADVANCED_DATA_PRIVACY_NOTE =
+  'Runs 100% locally in your browser. CSV, JSON, XML, Excel and SQLite files are processed on this device and are never uploaded.';
+
 const WordCounterTool = lazy(() => import('../tools/text/WordCounterTool'));
 const CharacterCounterTool = lazy(() => import('../tools/text/CharacterCounterTool'));
 const CaseConverterTool = lazy(() => import('../tools/text/CaseConverterTool'));
@@ -1666,7 +1669,7 @@ export const TOOLS_PART_B: ToolDefinition[] = [
       },
     ],
     limitationsNote: 'SQLite SQL query execution and full interactive JSON/XML tree editing remain follow-up work. Excel comparison currently compares first-sheet row content only; it does not reconcile formatting, formulas, or multiple sheets. The CSV chart is a grouped-sum bar visualization.',
-    privacyNote: ACTIVE_DATA_PRIVACY_NOTE,
+    privacyNote: ACTIVE_ADVANCED_DATA_PRIVACY_NOTE,
   },
 
 ];
