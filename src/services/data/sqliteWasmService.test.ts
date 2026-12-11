@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { runReadOnlySql } from './sqliteWasmService';
 
 function fakeDatabase() {
-  return { exec: vi.fn((sql: string) => [{ columns: ['value'], values: [[sql]] }]), close: vi.fn() };
+  return { exec: vi.fn((sql: string): Array<{ columns: string[]; values: unknown[][] }> => [{ columns: ['value'], values: [[sql]] }]), close: vi.fn() };
 }
 
 describe('SQLite read-only query guard', () => {
