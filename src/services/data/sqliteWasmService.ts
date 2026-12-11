@@ -71,13 +71,28 @@ export function runReadOnlySql(database: SqlJsDatabase, sql: string) {
   if (/\b(INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP|VACUUM|REINDEX|ATTACH|DETACH|BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)\b/i.test(normalized)) {
     throw new Error('Write or database-control statements are blocked in read-only mode.');
   }
-  const result = database.exec(normalized);
-  return result.map((set) => ({
-    columns: set.columns,
-    rows: set.values.slice(0, 1000),
-    truncated: set.values.length > 1000,
-    totalRows: set.values.length,
-  }));
+  const statementHandle = database.prepare(normalized);
+  try {
+    const columns = statementHandle.getColumnNames();
+    const rows: unknown[][] = [];
+    let totalRows = 0;
+    while (statementHandle.step()) {
+      totalRows += 1;
+      if (rows.length < 1000) {
+        const record = statementHandle.getAsObject();
+        rows.push(columns.map((column) => record[column] ?? null));
+      }
+      if (totalRows > 1000) break;
+    }
+    return [{
+      columns,
+      rows,
+      truncated: totalRows > 1000,
+      totalRows,
+    }];
+  } finally {
+    statementHandle.free();
+  }
 }
 
 export type SqliteQueryResult = ReturnType<typeof runReadOnlySql>;
