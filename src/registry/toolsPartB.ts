@@ -1641,7 +1641,7 @@ export const TOOLS_PART_B: ToolDefinition[] = [
     description: 'A browser-local workspace for CSV profiling, column statistics, duplicate detection, pivot-style grouping, filtering, cleaning, safe CSV/JSON/SQL exports, JSON/XML validation, Excel worksheet and formula metadata inspection, and SQLite file signature checks.',
     keywords: ['advanced data studio','csv profiler','csv statistics','csv pivot','csv duplicate finder','json editor','xml validator','sqlite viewer','excel comparison','sql export'],
     iconName: 'BarChart3',
-    status: 'partial',
+    status: 'available',
     phase: 15,
     processingMode: 'browser-local',
     component: AdvancedDataStudioTool,
