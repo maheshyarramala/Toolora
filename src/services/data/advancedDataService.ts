@@ -88,7 +88,13 @@ export function filterDataset(dataset: AdvancedDataset, query: string, column = 
 }
 
 export function protectSpreadsheetCell(value: string) {
-  return /^[\s\u0000-\u001f]*[=+@]/.test(value) || /^[\s\u0000-\u001f]*-[^0-9.]/.test(value) ? `'${value}` : value;
+  let start = 0;
+  while (start < value.length && value.charCodeAt(start) <= 0x20) start += 1;
+  const first = value[start];
+  const remainder = value.slice(start);
+  const formulaLike = first === '=' || first === '+' || first === '@' ||
+    (first === '-' && !/^-\\d+(?:\\.\\d+)?$/.test(remainder));
+  return formulaLike ? `'${value}` : value;
 }
 
 export function exportDatasetCsv(dataset: AdvancedDataset) {
