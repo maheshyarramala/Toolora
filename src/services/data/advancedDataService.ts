@@ -93,7 +93,7 @@ export function protectSpreadsheetCell(value: string) {
   const first = value[start];
   const remainder = value.slice(start);
   const formulaLike = first === '=' || first === '+' || first === '@' ||
-    (first === '-' && !/^-\\d+(?:\\.\\d+)?$/.test(remainder));
+    (first === '-' && !/^-\d+(?:\.\d+)?$/.test(remainder));
   return formulaLike ? `'${value}` : value;
 }
 
