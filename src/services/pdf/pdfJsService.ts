@@ -1,5 +1,7 @@
-import * as pdfjsLib from 'pdfjs-dist';
-import pdfjsWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+// The legacy bundle includes compatibility polyfills required by Node/jsdom tests
+// and browsers that do not yet implement every modern Promise API used by PDF.js.
+import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
+import pdfjsWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 let workerConfigured = false;
