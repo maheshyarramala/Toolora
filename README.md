@@ -70,11 +70,12 @@ The static bundle is generated in `dist/`.
 ## Documentation Index
 
 
+- **Phase 16 (Website & SEO Studio):** See [implementation notes](./docs/WEBSITE_SEO_STUDIO.md) for local generators, audit scope, and limitations.
 - **Phase 15 (Advanced Data Studio):** See the completed feature set and explicit safety limits above; SQLite query execution is read-only and uses a lazily loaded browser Web Worker.
 - [`PROJECT_ARCHITECTURE.md`](./PROJECT_ARCHITECTURE.md) — Directory structure, routing, state, and how to add tools/categories.
 - [`DEVELOPMENT_ROADMAP.md`](./DEVELOPMENT_ROADMAP.md) — Product phases and delivery status.
 - [`docs/PHASE14_FINAL_QA.md`](./docs/PHASE14_FINAL_QA.md) — Browser QA, security headers, bundle budgets, and Cloudflare deployment configuration.
-- [`TOOL_REGISTRY.md`](./TOOL_REGISTRY.md) — Complete list of all 111 tools and status tracking.
+- [`TOOL_REGISTRY.md`](./TOOL_REGISTRY.md) — Complete list of all 112 tools and status tracking.
 - [`docs/PHOTO_EDITOR_STUDIO.md`](./docs/PHOTO_EDITOR_STUDIO.md) — Photo editor library choice, licensing, privacy, and limitations.
 - [`docs/MEDIA_STUDIO.md`](./docs/MEDIA_STUDIO.md) — Media Studio library licenses, codec limits, supported operations, and resource constraints.
 - [`TESTING_GUIDE.md`](./TESTING_GUIDE.md) — Testing strategy and commands.
