@@ -12,7 +12,7 @@ Advanced Data Studio (#111) extends the original Phase 6 data utilities without 
 - **Safe exports:** formula-injection-neutralized CSV, JSON, and SQL CREATE/INSERT output.
 - **JSON tree editor:** parse JSON into an editable recursive tree; edit scalar values, add object properties/array items, remove nodes, synchronize source JSON, and download formatted JSON. JSON-to-XLSX export is included.
 - **XML tree editor:** parse a safe XML tree; edit element names, attributes, text, add/remove child elements, serialize and download XML. DOCTYPE and entity declarations are rejected to avoid entity-expansion attacks.
-- **SQLite viewer and SQL runner:** lazy-load pinned sql.js 1.13.0 WebAssembly from cdnjs when a database is opened, validate SQLite 3 signature, list user tables, inspect tables, and run a restricted read-only SQL subset. The WASM runtime is fetched from the public CDN; the database itself stays in browser memory.
+- **SQLite viewer and SQL runner:** lazy-load pinned sql.js 1.13.0 WebAssembly from cdnjs when a database is opened, validate SQLite 3 signature, list user tables, inspect tables, and run a restricted read-only SQL subset in a dedicated Web Worker. The WASM runtime is fetched from the public CDN; the database itself stays in worker memory.
 - **Excel inspection:** inspect every worksheet, preview rows, list formula cell addresses/source expressions and cached values without executing formulas or VBA.
 - **Excel comparison:** compare all sheet names in two workbooks, report missing sheets, differing row positions, and formula counts.
 - **Excel to JSON:** export all workbook sheets as a named JSON object or as a flattened row list carrying sheet names and row numbers.
@@ -34,7 +34,7 @@ Automated tests cover the SQLite read-only SQL guard, chained-statement rejectio
 
 ## Known limitations
 
-- SQLite is an in-memory, read-only viewer. Database write-back, editing, export, encryption/password support, extension loading, and large-database streaming are not provided.
+- SQLite is an in-memory, read-only viewer. Database write-back, editing, export, encryption/password support, extension loading, query cancellation, and large-database streaming are not provided.
 - SQLite WASM runtime requires an internet connection on first use; it is not bundled into the app package.
 - CSV parsing retains at most 100,000 data rows; additional rows are not available in the current in-memory workspace.
 - CSV charts are grouped-sum bar charts, not a general-purpose chart designer.
