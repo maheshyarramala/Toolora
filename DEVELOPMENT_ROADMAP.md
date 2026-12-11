@@ -37,6 +37,22 @@ Resource and privacy boundaries: CSV/Excel/SQLite files are limited to 50 MiB; C
 
 See [Advanced Data Studio implementation notes](docs/ADVANCED_DATA_STUDIO.md). Known limitations include no SQLite write-back, database editing, encryption support, query cancellation or large-database streaming; XML comments/processing instructions/mixed-content ordering are not preserved; Excel comparison does not compare styles or advanced workbook objects.
 
+
+## Phase 16 — Website & SEO Studio
+
+**Implemented in the current main-branch delivery.** Website & SEO Studio (#112) adds a browser-local workspace with:
+- Meta title/description and canonical tag generation, Open Graph and X/Twitter tags, plus approximate search/social previews.
+- robots.txt generation with validated user-agent and path directives.
+- XML sitemap generation from up to 5,000 unique absolute HTTP/HTTPS URLs.
+- Schema.org JSON-LD builders for Organization, LocalBusiness, Article, Product, WebSite, and Person, plus basic JSON-LD syntax/context/type validation.
+- SVG favicon generator with editable text, shape, and colors.
+- Pasted HTML source audit for title, description, canonical, viewport, document language, H1 count, image alt attributes, Open Graph tags, descriptive links, and duplicate IDs.
+- Keyword phrase occurrences/density, word/sentence/character counts, and approximate English Flesch Reading Ease score.
+
+All processing is local to the browser; inputs are not uploaded or automatically persisted. The audit does not crawl live sites or inspect rendered JavaScript, HTTP headers, backlinks, performance, or rankings. JSON-LD validation is a basic structural check, not Google Rich Results Test. Readability scoring is an English-only heuristic.
+
+See [Website & SEO Studio implementation notes](docs/WEBSITE_SEO_STUDIO.md).
+
 ## Repository audit — 2026-12-11
 
 This status was reconciled against the current `main` branch, `README.md`, `TOOL_REGISTRY.md`, the Phase 14/15 implementation notes, and GitHub Actions results.
@@ -44,12 +60,13 @@ This status was reconciled against the current `main` branch, `README.md`, `TOOL
 - **Phases 1–11 and 13:** recorded as completed in the roadmap and supported by the current README/registry documentation.
 - **Phase 12:** implementation is complete and Media Studio (#109) is registered as available. Real-browser codec/device verification remains outstanding; this is a validation follow-up, not a missing implementation.
 - **Phase 14:** both GitHub Actions workflows passed on the Phase 15 implementation commit (production quality gates and Chromium browser QA). Cloudflare Pages deployment was skipped because `CLOUDFLARE_API_TOKEN` and/or `CLOUDFLARE_ACCOUNT_ID` are not configured. Therefore CI is verified, but deployment/launch is not.
-- **Phase 15:** Advanced Data Studio implementation is complete in source and includes SQLite WASM read-only browsing/querying, editable JSON/XML trees, multi-sheet Excel comparison/formula inspection, and workbook JSON exports. Automated CI verification for the latest implementation commit is pending.
-- **Tool count:** reconciled to 111 available tools; `TOOL_REGISTRY.md` now includes Advanced Data Studio (#111).
+- **Phase 15:** Advanced Data Studio implementation is complete in source and includes SQLite WASM read-only browsing/querying, editable JSON/XML trees, multi-sheet Excel comparison/formula inspection, and workbook JSON exports. Core quality gates passed; browser QA and deployment status are recorded in GitHub Actions.
+- **Tool count:** reconciled to 112 available tools; `TOOL_REGISTRY.md` now includes Advanced Data Studio (#111).
 
 ### Current delivery summary
 
 - **Completed implementation phases:** 1–11 and 13.
 - **Completed implementation with validation follow-up:** 12.
 - **CI-verified infrastructure phase; deployment not verified:** 14.
-- **Implemented; CI verification pending:** 15.
+- **Implemented; CI verified:** 15.
+- **Implemented; verification pending on current commit:** 16.

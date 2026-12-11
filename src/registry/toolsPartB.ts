@@ -67,6 +67,7 @@ const PhotoEditorStudioTool = lazy(() => import('../tools/image/PhotoEditorStudi
 const MediaStudioTool = lazy(() => import('../tools/media/MediaStudioTool'));
 const DocumentStudioTool = lazy(() => import('../tools/productivity/DocumentStudioTool'));
 const AdvancedDataStudioTool = lazy(() => import('../tools/data/AdvancedDataStudioTool'));
+const WebsiteSeoStudioTool = lazy(() => import('../tools/seo/WebsiteSeoStudioTool'));
 
 // Phase 9 — Media Tools (#89–#93)
 const AudioConverterTool = lazy(() => import('../tools/media/AudioConverterTool'));
@@ -1671,6 +1672,39 @@ export const TOOLS_PART_B: ToolDefinition[] = [
     ],
     limitationsNote: 'SQLite is read-only and limited to 50 MB with 1,000 displayed result rows; its pinned WebAssembly runtime is fetched from cdnjs on first use. CSV is limited to 50 MB, 100,000 retained data rows, and 500 columns. Excel comparison covers sheet names, row values, and formula counts, not styles or advanced workbook objects. JSON/XML tree editors do not preserve XML comments, processing instructions, declarations, or mixed-content ordering.',
     privacyNote: ACTIVE_ADVANCED_DATA_PRIVACY_NOTE,
+  },
+
+  {
+    id: 'website-seo-studio',
+    number: 112,
+    name: 'Website & SEO Studio',
+    slug: 'website-seo-studio',
+    category: 'developer',
+    shortDescription: 'Generate SEO metadata, robots.txt, sitemaps, JSON-LD and favicons, then audit HTML and content locally.',
+    description: 'A browser-local website optimization workspace with meta and social preview tags, robots.txt and XML sitemap generators, Schema.org JSON-LD creation and basic validation, SVG favicon generation, pasted-HTML on-page SEO checks, and keyword density/readability analysis.',
+    keywords: ['website seo studio','seo tools','meta tag generator','open graph preview','twitter card generator','robots txt generator','sitemap generator','schema markup','json-ld generator','structured data validator','favicon generator','html seo audit','keyword density checker','readability checker'],
+    iconName: 'Globe',
+    status: 'available',
+    phase: 16,
+    processingMode: 'browser-local',
+    component: WebsiteSeoStudioTool,
+    seo: {
+      title: 'Website & SEO Studio — Free Meta, Sitemap & Schema Tools | Toolora',
+      description: 'Generate meta tags, robots.txt, XML sitemaps, Schema.org JSON-LD and favicons. Audit pasted HTML and analyze keywords privately in your browser.',
+    },
+    instructions: [
+      'Choose one of the SEO Studio tabs: Meta & Social, Robots.txt, Sitemap, Schema JSON-LD, Favicon, HTML Audit, or Keywords.',
+      'Enter your page details or paste HTML/content. Generators validate URL formats and escape markup before creating output.',
+      'Review the generated code or local audit report, then copy it or download the output file.',
+      'Add generated tags or files to your own website and test structured data with official search-engine testing tools before publishing.',
+    ],
+    faqs: [
+      { question: 'Does this tool check my live website or Google ranking?', answer: 'No. It generates code from the values you enter and audits HTML source you paste. It does not crawl external websites, connect to Google Search Console, or predict rankings.' },
+      { question: 'Is the structured-data validator equivalent to Google Rich Results Test?', answer: 'No. It checks JSON syntax and basic JSON-LD context/type fields only. It does not verify every Schema.org property, Google eligibility rule, or rich-result requirement.' },
+      { question: 'Are my website content and URLs uploaded?', answer: 'No. Inputs are processed in the current browser session and are not sent to Toolora servers.' },
+    ],
+    privacyNote: 'All generators and analyzers run locally in your browser. HTML source, website text, URLs, and metadata are not uploaded or saved automatically.',
+    limitationsNote: 'SEO recommendations are general guidance, not ranking guarantees. Search snippet lengths and display vary by search engine and device. The HTML audit checks pasted source only, not rendered pages, JavaScript behavior, backlinks, performance, mobile usability, or live HTTP headers. Keyword density is descriptive, not a target to optimize toward; Flesch readability is an approximate English-only heuristic. JSON-LD validation is structural and is not a replacement for Schema.org or Google Rich Results testing.',
   },
 
 ];

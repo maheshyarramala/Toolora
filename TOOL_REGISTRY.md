@@ -1,4 +1,4 @@
-# Toolora Tool Registry (111 Tools)
+# Toolora Tool Registry (112 Tools)
 
 **Phase 10–15 Summary:** `111` Available · `0` Partial · `0` Coming Soon · `12` Categories · **Advanced PDF Studio (#107)**, **Photo Editor Studio (#108)**, **Media Studio (#109)**, **Document Studio (#110)**, and **Advanced Data Studio (#111)** are available. PDF OCR downloads/caches language assets on first use; photo projects embed local image data; Media Studio uses browser-native codecs in an on-demand worker.
 
@@ -115,3 +115,4 @@
 | 109 | Media Tools | Media Studio | `media-studio` | Phase 12 | **Available** *(Mediabunny worker; audio/video conversion, compression, trim, merge, mute, rotate, speed, audio extraction, GIF, frames, thumbnail, metadata; browser codec dependent; no subtitle extraction; re-encodes instead of stream copy)* |
 | 110 | Productivity Tools | Document Studio | `document-studio` | Phase 13 | **Available** *(Markdown-based editor with letter/report/meeting/resume templates, safe text/Markdown/HTML import, sanitized preview, Markdown/TXT/HTML export, browser print-to-PDF; DOCX not supported)* |
 | 111 | Data Tools | Advanced Data Studio | `advanced-data-studio` | Phase 15 | **Available** *(CSV profiler/pivot/charts/filter/sort/clean/deduplicate; editable JSON/XML trees; SQLite WASM read-only viewer/query runner; multi-sheet Excel comparison/formula inspection; JSON↔XLSX/SQL exports; browser-local; documented size/row limits)* |
+| 112 | Developer Tools | Website & SEO Studio | website-seo-studio | Phase 16 | **Available** *(Meta/social preview, robots.txt, XML sitemap, Schema.org JSON-LD, SVG favicon, pasted-HTML audit, keyword density/readability)* |

@@ -193,3 +193,10 @@ All notable changes to Toolora are documented in this file.
 - Added main-branch GitHub Actions quality gates for clean npm installation, unit/component tests, TypeScript, ESLint, production build, bundle-size reporting, and full/production dependency audit artifacts.
 - Updated deployment guidance to Node.js 22 and documented the manual HTTPS/browser release checklist.
 - Remaining: dependency advisory remediation/compatibility validation, full route sitemap, real-browser QA, accessibility/performance review, and deployment verification.
+
+
+## 2026-12-11 — Phase 16: Website & SEO Studio
+
+- Added Website & SEO Studio (#112) with meta/social tags, robots.txt, sitemap, Schema.org JSON-LD, SVG favicon, HTML audit, and keyword/readability analysis.
+- Added local-only implementation notes, service tests, registry documentation, and sitemap entry.
+- Explicitly documents that no live crawling, ranking prediction, or Google Search Console integration is provided.
