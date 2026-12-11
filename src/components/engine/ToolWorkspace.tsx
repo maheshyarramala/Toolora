@@ -1,0 +1,366 @@
+import {
+  AlertTriangle,
+  Copy,
+  Play,
+  RotateCcw,
+  ShieldCheck,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { CATEGORY_MAP } from '../../categories/categories';
+import { useToast } from '../../hooks/useToast';
+import { getRelatedTools, getStatusLabel } from '../../registry/toolRegistry';
+import type {
+  ProcessingError,
+  ProcessingProgress,
+  ProcessingStatus,
+  ToolOutputItem,
+} from '../../types/engine';
+import type { ToolDefinition } from '../../types/tool';
+import { Breadcrumbs } from '../ui/Breadcrumbs';
+import { ToolCard } from '../ui/ToolCard';
+import { ToolIcon } from '../ui/ToolIcon';
+import { OutputPanel } from './OutputPanel';
+import { ProcessingStatusBar } from './ProcessingStatusBar';
+
+export interface ToolWorkspaceProps {
+  tool: ToolDefinition;
+  /** Primary input UI (e.g. FileUploader, text editor, calculator inputs). */
+  inputPanel?: ReactNode;
+  /** Optional configuration/settings panel rendered alongside or below input. */
+  configPanel?: ReactNode;
+  /** Custom workspace replacement (e.g. honest Coming Soon panel or live interactive tool). */
+  workspaceOverride?: ReactNode;
+  /** Processing lifecycle props when using the standard engine action flow. */
+  status?: ProcessingStatus;
+  progress?: ProcessingProgress | null;
+  error?: ProcessingError | null;
+  outputs?: ToolOutputItem[];
+  primaryActionLabel?: string;
+  primaryActionDisabled?: boolean;
+  supportsCancel?: boolean;
+  supportsZipDownload?: boolean;
+  zipFileName?: string;
+  onPrimaryAction?: () => void;
+  onCancel?: () => void;
+  onRetry?: () => void;
+  onReset?: () => void;
+  onRemoveOutput?: (outputId: string) => void;
+  /** Optional inline interactive workspace children (used by interactive form/calculator/text tools). */
+  children?: ReactNode;
+  /** Hide default Reset Workspace button when the tool renders its own reset toolbar. */
+  hideResetButton?: boolean;
+  /** Hide lower sections if embedded inside a compact preview/test harness. */
+  showDetailsSections?: boolean;
+}
+
+export function ToolWorkspace({
+  tool,
+  inputPanel,
+  configPanel,
+  workspaceOverride,
+  status = 'idle',
+  progress = null,
+  error = null,
+  outputs = [],
+  primaryActionLabel = 'Process',
+  primaryActionDisabled = false,
+  supportsCancel = false,
+  supportsZipDownload = true,
+  zipFileName,
+  onPrimaryAction,
+  onCancel,
+  onRetry,
+  onReset,
+  onRemoveOutput,
+  children,
+  hideResetButton = false,
+  showDetailsSections = true,
+}: ToolWorkspaceProps) {
+  const category = CATEGORY_MAP[tool.category];
+  const relatedTools = getRelatedTools(tool, 4);
+  const { showToast } = useToast();
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      showToast({
+        title: 'Link copied',
+        description: `Direct URL for ${tool.name} copied to clipboard.`,
+        variant: 'success',
+      });
+    } catch {
+      showToast({
+        title: 'Unable to copy automatically',
+        description: 'Copy the URL directly from your browser address bar.',
+        variant: 'error',
+      });
+    }
+  };
+
+  const isProcessing = status === 'processing' || status === 'validating';
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+      <Breadcrumbs
+        items={[
+          { label: 'Home', to: '/' },
+          { label: 'All Tools', to: '/tools' },
+          { label: category.name, to: category.route },
+          { label: tool.name },
+        ]}
+      />
+
+      {/* Tool Heading & Honest Metadata */}
+      <header className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-7 sm:flex-row sm:items-start dark:border-slate-800">
+        <div className="flex items-start gap-4">
+          <div
+            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${category.accentClass}`}
+          >
+            <ToolIcon name={tool.iconName} className="h-6 w-6" />
+          </div>
+          <div>
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl dark:text-white">
+              {tool.name}
+            </h1>
+            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-400">
+              {tool.description}
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 tabular-nums dark:text-slate-400">
+              <span>{category.name}</span>
+              <span aria-hidden="true">·</span>
+              <span
+                className={
+                  tool.status === 'available'
+                    ? 'font-semibold text-emerald-700 dark:text-emerald-400'
+                    : 'font-semibold text-amber-700 dark:text-amber-400'
+                }
+              >
+                {getStatusLabel(tool.status)}
+              </span>
+              {tool.status !== 'available' && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>Scheduled for Phase {tool.phase}</span>
+                </>
+              )}
+              <span aria-hidden="true">·</span>
+              <span>Tool #{tool.number} of 106</span>
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleCopyLink}
+          className="inline-flex min-h-[40px] items-center gap-2 self-start rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+        >
+          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+          Copy tool link
+        </button>
+      </header>
+
+      {/* Main Tool Workspace */}
+      <section aria-label="Tool workspace" className="mt-8 space-y-6">
+        {workspaceOverride ? (
+          workspaceOverride
+        ) : (
+          <>
+            <div className={`grid grid-cols-1 gap-6 ${configPanel ? 'lg:grid-cols-12' : ''}`}>
+              <div className={configPanel ? 'lg:col-span-8' : ''}>{children ?? inputPanel}</div>
+              {configPanel && (
+                <aside
+                  aria-label="Tool options"
+                  className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-4 dark:border-slate-800 dark:bg-slate-900/70"
+                >
+                  {configPanel}
+                </aside>
+              )}
+            </div>
+
+            {/* Processing Controls */}
+            {(onPrimaryAction || (onReset && !hideResetButton)) && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 dark:border-slate-800">
+                <div className="flex flex-wrap items-center gap-3">
+                  {onPrimaryAction && (
+                    <button
+                      type="button"
+                      disabled={primaryActionDisabled || isProcessing}
+                      onClick={onPrimaryAction}
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-indigo-700 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+                    >
+                      <Play className="h-4 w-4" aria-hidden="true" />
+                      {isProcessing ? 'Processing...' : primaryActionLabel}
+                    </button>
+                  )}
+
+                  {onReset && !hideResetButton && (
+                    <button
+                      type="button"
+                      disabled={isProcessing}
+                      onClick={onReset}
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                    >
+                      <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                      Reset Workspace
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <ProcessingStatusBar
+              status={status}
+              progress={progress}
+              error={error}
+              supportsCancel={supportsCancel}
+              onCancel={onCancel}
+              onRetry={onRetry}
+            />
+
+            <OutputPanel
+              outputs={outputs}
+              supportsZipDownload={supportsZipDownload}
+              zipFileName={zipFileName ?? `${tool.slug}-outputs.zip`}
+              onRemoveOutput={onRemoveOutput}
+              onReset={onReset}
+            />
+          </>
+        )}
+      </section>
+
+      {/* External Processing Disclosure (if any tool ever requires it) */}
+      {tool.engine?.externalProcessingDisclosure && (
+        <section
+          aria-label="External processing disclosure"
+          className="mt-6 flex items-start gap-3.5 rounded-xl border border-indigo-200 bg-indigo-50/70 p-5 dark:border-indigo-900/60 dark:bg-indigo-950/30"
+        >
+          <AlertTriangle
+            className="mt-0.5 h-5 w-5 shrink-0 text-indigo-700 dark:text-indigo-400"
+            aria-hidden="true"
+          />
+          <div>
+            <h2 className="text-sm font-semibold text-indigo-950 dark:text-indigo-200">
+              External Processing Disclosure
+            </h2>
+            <p className="mt-1 text-sm leading-relaxed text-indigo-900/90 dark:text-indigo-300/90">
+              {tool.engine.externalProcessingDisclosure}
+            </p>
+          </div>
+        </section>
+      )}
+
+      {/* Transparent Limitations Notice */}
+      {tool.limitationsNote && (
+        <section
+          aria-label="Important scope and limitations"
+          className="mt-6 flex items-start gap-3.5 rounded-xl border border-amber-200 bg-amber-50/70 p-5 dark:border-amber-900/60 dark:bg-amber-950/30"
+        >
+          <AlertTriangle
+            className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-400"
+            aria-hidden="true"
+          />
+          <div>
+            <h2 className="text-sm font-semibold text-amber-950 dark:text-amber-200">
+              Scope &amp; Transparency Notice
+            </h2>
+            <p className="mt-1 text-sm leading-relaxed text-amber-900/90 dark:text-amber-300/90">
+              {tool.limitationsNote}
+            </p>
+          </div>
+        </section>
+      )}
+
+      {showDetailsSections && (
+        <>
+          {/* Instructions + Privacy Grid */}
+          <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-12">
+            <section className="lg:col-span-7">
+              <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+                {tool.status === 'available' ? 'How to Use' : 'Planned Workflow'}
+              </h2>
+              <ol className="mt-4 space-y-3 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                {tool.instructions.map((step, index) => (
+                  <li key={step} className="flex items-start gap-3">
+                    <span className="mt-0.5 font-mono text-xs font-semibold text-indigo-700 tabular-nums dark:text-indigo-400">
+                      0{index + 1}.
+                    </span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+
+            <section className="rounded-xl border border-slate-200 bg-white p-6 lg:col-span-5 dark:border-slate-800 dark:bg-slate-900/70">
+              <div className="flex items-center gap-2.5">
+                <ShieldCheck
+                  className="h-5 w-5 text-emerald-600 dark:text-emerald-400"
+                  aria-hidden="true"
+                />
+                <h2 className="font-display text-base font-bold text-slate-950 dark:text-white">
+                  Privacy &amp; Local Processing
+                </h2>
+              </div>
+              <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                {tool.privacyNote}
+              </p>
+              <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                Read our full{' '}
+                <Link
+                  to="/privacy"
+                  className="font-medium text-indigo-700 hover:underline dark:text-indigo-400"
+                >
+                  Privacy Policy
+                </Link>{' '}
+                for details on browser-side processing and local storage.
+              </p>
+            </section>
+          </div>
+
+          {/* Tool FAQs */}
+          {tool.faqs.length > 0 && (
+            <section className="mt-12 border-t border-slate-200 pt-10 dark:border-slate-800">
+              <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+                Frequently Asked Questions about {tool.name}
+              </h2>
+              <dl className="mt-5 grid grid-cols-1 gap-6 md:grid-cols-2">
+                {tool.faqs.map((faq) => (
+                  <div key={faq.question}>
+                    <dt className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {faq.question}
+                    </dt>
+                    <dd className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                      {faq.answer}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+
+          {/* Related Tools */}
+          {relatedTools.length > 0 && (
+            <section className="mt-12 border-t border-slate-200 pt-10 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-4">
+                <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+                  Related {category.name}
+                </h2>
+                <Link
+                  to={category.route}
+                  className="text-sm font-semibold text-indigo-700 hover:underline dark:text-indigo-400"
+                >
+                  View all →
+                </Link>
+              </div>
+              <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {relatedTools.map((related) => (
+                  <ToolCard key={related.id} tool={related} showCategory={false} />
+                ))}
+              </div>
+            </section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

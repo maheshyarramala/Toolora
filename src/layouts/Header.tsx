@@ -1,0 +1,147 @@
+import { Menu, Monitor, Moon, Search, Sun, X } from 'lucide-react';
+import { useState } from 'react';
+import { Link, NavLink } from 'react-router-dom';
+import { TooloraLogo } from '../components/brand/TooloraLogo';
+import { useTheme } from '../hooks/useTheme';
+
+interface HeaderProps {
+  onOpenSearch: () => void;
+}
+
+const NAV_ITEMS = [
+  { label: 'Home', to: '/' },
+  { label: 'All Tools', to: '/tools' },
+  { label: 'Categories', to: '/categories' },
+  { label: 'About', to: '/about' },
+];
+
+export function Header({ onOpenSearch }: HeaderProps) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { theme, cycleTheme } = useTheme();
+
+  const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor;
+  const themeLabel =
+    theme === 'dark' ? 'Dark theme' : theme === 'light' ? 'Light theme' : 'System theme';
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm dark:border-slate-800 dark:bg-[#0B1120]/95">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
+        {/* Zone 1: Brand wordmark */}
+        <Link
+          to="/"
+          aria-label="Toolora Home"
+          className="inline-flex items-center whitespace-nowrap shrink-0 rounded-lg focus-visible:outline-offset-4"
+        >
+          <TooloraLogo />
+        </Link>
+
+        {/* Zone 2: Primary single-line text navigation */}
+        <nav
+          aria-label="Primary navigation"
+          className="hidden md:flex items-center gap-7 text-sm font-medium"
+        >
+          {NAV_ITEMS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === '/'}
+              className={({ isActive }) =>
+                `whitespace-nowrap shrink-0 py-1 transition-colors ${
+                  isActive
+                    ? 'text-indigo-700 underline decoration-indigo-600/70 decoration-2 underline-offset-8 dark:text-indigo-400 dark:decoration-indigo-400/70'
+                    : 'text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
+                }`
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+
+        {/* Zone 3: Search trigger, theme toggle, and mobile drawer trigger */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenSearch}
+            aria-label="Search tools (Ctrl+K)"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:text-white"
+          >
+            <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">Search</span>
+            <kbd className="hidden lg:inline font-mono text-xs text-slate-400 dark:text-slate-500">
+              Ctrl K
+            </kbd>
+          </button>
+
+          <button
+            type="button"
+            onClick={cycleTheme}
+            aria-label={`Switch theme (current: ${themeLabel})`}
+            title={`Theme: ${themeLabel}. Click to switch.`}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 shrink-0 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+          >
+            <ThemeIcon className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-expanded={mobileMenuOpen}
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-100 md:hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            {mobileMenuOpen ? (
+              <X className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile navigation drawer */}
+      {mobileMenuOpen && (
+        <nav
+          aria-label="Mobile navigation"
+          className="border-t border-slate-200 bg-white px-4 py-4 md:hidden dark:border-slate-800 dark:bg-[#0B1120]"
+        >
+          <div className="flex flex-col gap-1">
+            {NAV_ITEMS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === '/'}
+                onClick={() => setMobileMenuOpen(false)}
+                className={({ isActive }) =>
+                  `rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    isActive
+                      ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+                      : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/70'
+                  }`
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
+            <div className="mt-2 border-t border-slate-100 pt-2 dark:border-slate-800">
+              <Link
+                to="/faq"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800/70"
+              >
+                FAQ
+              </Link>
+              <Link
+                to="/contact"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800/70"
+              >
+                Contact
+              </Link>
+            </div>
+          </div>
+        </nav>
+      )}
+    </header>
+  );
+}

@@ -1,0 +1,91 @@
+import { ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CATEGORIES } from '../categories/categories';
+import { SeoHead } from '../components/seo/SeoHead';
+import { Breadcrumbs } from '../components/ui/Breadcrumbs';
+import { ToolIcon } from '../components/ui/ToolIcon';
+import { getToolsByCategory, TOTAL_CATEGORIES_COUNT, TOTAL_TOOLS_COUNT } from '../registry/toolRegistry';
+
+export function CategoriesPage() {
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <SeoHead
+        title="All 12 Tool Categories | Toolora"
+        description="Explore all 12 Toolora categories spanning PDF, image, developer, data, business, calculators, text, design, QR codes, media, security, and productivity."
+        canonicalPath="/categories"
+      />
+
+      <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Categories' }]} />
+
+      <div className="border-b border-slate-200 pb-8 dark:border-slate-800">
+        <h1 className="font-display text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl dark:text-white">
+          All {TOTAL_CATEGORIES_COUNT} Tool Categories
+        </h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-400">
+          Toolora organizes {TOTAL_TOOLS_COUNT} browser-based utilities into {TOTAL_CATEGORIES_COUNT}{' '}
+          focused suites. Select any category to view its complete tool lineup and release phase.
+        </p>
+      </div>
+
+      <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {CATEGORIES.map((category) => {
+          const tools = getToolsByCategory(category.id);
+          return (
+            <section
+              key={category.id}
+              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900/70"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-4">
+                  <div
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${category.accentClass}`}
+                  >
+                    <ToolIcon name={category.iconName} className="h-5 w-5" />
+                  </div>
+                  <span className="text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
+                    {tools.length} tools · {category.plannedPhase}
+                  </span>
+                </div>
+
+                <h2 className="font-display mt-4 text-xl font-bold text-slate-900 dark:text-slate-100">
+                  <Link
+                    to={category.route}
+                    className="transition-colors hover:text-indigo-700 dark:hover:text-indigo-400"
+                  >
+                    {category.name}
+                  </Link>
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                  {category.description}
+                </p>
+
+                <ul className="mt-4 space-y-1.5 border-t border-slate-100 pt-4 text-sm dark:border-slate-800/80">
+                  {tools.slice(0, 4).map((tool) => (
+                    <li key={tool.id}>
+                      <Link
+                        to={`/tools/${tool.slug}`}
+                        className="text-slate-700 transition-colors hover:text-indigo-700 hover:underline dark:text-slate-300 dark:hover:text-indigo-400"
+                      >
+                        {tool.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-5 pt-2">
+                <Link
+                  to={category.route}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-700 transition-colors hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300"
+                >
+                  Open {category.name}
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

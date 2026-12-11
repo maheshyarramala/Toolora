@@ -1,0 +1,597 @@
+import { generateOutputFilename } from '../fileService';
+import {
+  getAudioContextConstructor,
+  isMediaRecorderTypeSupported,
+  MEDIA_LIMITS,
+  validateTrimRange,
+  type VideoExportFormatOption,
+} from './codecSupportService';
+
+export interface VideoMetadata {
+  width: number;
+  height: number;
+  duration: number;
+  sizeBytes: number;
+  fileName: string;
+  mimeType: string;
+}
+
+export interface VideoReencodeOptions {
+  startSec: number;
+  endSec: number;
+  targetWidth?: number; // undefined or 0 = original width
+  fps?: number;
+  videoBitsPerSecond: number;
+  audioBitsPerSecond?: number;
+  preserveAudio?: boolean;
+  format: VideoExportFormatOption;
+  suffix: string;
+  signal?: AbortSignal;
+  onProgress?: (percent: number, message: string) => void;
+}
+
+export interface VideoReencodeResult {
+  blob: Blob;
+  fileName: string;
+  mimeType: string;
+  width: number;
+  height: number;
+  durationSeconds: number;
+  sizeBytes: number;
+  audioIncluded: boolean;
+  note?: string;
+}
+
+export interface VideoCompressionStats {
+  originalBytes: number;
+  outputBytes: number;
+  savedBytes: number;
+  reductionPercent: number;
+  isLargerOrEqual: boolean;
+}
+
+export function calculateScaledDimensions(
+  srcWidth: number,
+  srcHeight: number,
+  targetMaxWidth?: number,
+): { width: number; height: number } {
+  if (srcWidth <= 0 || srcHeight <= 0) {
+    throw new Error('Source video has invalid dimensions.');
+  }
+  const maxW =
+    targetMaxWidth && targetMaxWidth > 0
+      ? Math.min(targetMaxWidth, srcWidth, MEDIA_LIMITS.MAX_VIDEO_WIDTH)
+      : Math.min(srcWidth, MEDIA_LIMITS.MAX_VIDEO_WIDTH);
+
+  const scale = maxW / srcWidth;
+  // Video encoders work cleanly with even dimensions
+  const width = Math.max(2, Math.floor((srcWidth * scale) / 2) * 2);
+  const height = Math.max(2, Math.floor((srcHeight * scale) / 2) * 2);
+  return { width, height };
+}
+
+export function calculateCompressionStats(
+  originalBytes: number,
+  outputBytes: number,
+): VideoCompressionStats {
+  const safeOriginal = Math.max(1, originalBytes);
+  const savedBytes = originalBytes - outputBytes;
+  const reductionPercent = (savedBytes / safeOriginal) * 100;
+  return {
+    originalBytes,
+    outputBytes,
+    savedBytes,
+    reductionPercent,
+    isLargerOrEqual: outputBytes >= originalBytes,
+  };
+}
+
+export async function probeVideoMetadata(file: File): Promise<VideoMetadata> {
+  if (file.size === 0) {
+    throw new Error(`"${file.name}" is empty (0 bytes) and cannot be loaded.`);
+  }
+  if (file.size > MEDIA_LIMITS.MAX_VIDEO_FILE_BYTES) {
+    throw new Error(
+      `"${file.name}" exceeds the 200 MB browser video processing safeguard. Select a smaller file.`,
+    );
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.preload = 'metadata';
+  video.muted = true;
+  video.playsInline = true;
+
+  return new Promise<VideoMetadata>((resolve, reject) => {
+    let settled = false;
+
+    const cleanup = () => {
+      video.onloadedmetadata = null;
+      video.onerror = null;
+      video.removeAttribute('src');
+      try {
+        video.load();
+      } catch {
+        // Ignore in JSDOM
+      }
+      URL.revokeObjectURL(objectUrl);
+    };
+
+    const timeoutId = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(
+        new Error(
+          `Timed out reading "${file.name}". Your browser may not support this video codec or container.`,
+        ),
+      );
+    }, 10_000);
+
+    video.onloadedmetadata = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      const width = video.videoWidth;
+      const height = video.videoHeight;
+      const duration = video.duration;
+      cleanup();
+
+      if (!Number.isFinite(duration) || duration <= 0 || width <= 0 || height <= 0) {
+        reject(
+          new Error(
+            `"${file.name}" could not be decoded into playable video frames. The codec (e.g., HEVC/H.265 or ProRes) may not be supported by your browser.`,
+          ),
+        );
+        return;
+      }
+
+      resolve({
+        width,
+        height,
+        duration,
+        sizeBytes: file.size,
+        fileName: file.name,
+        mimeType: file.type || 'video/mp4',
+      });
+    };
+
+    video.onerror = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      cleanup();
+      reject(
+        new Error(
+          `Your browser cannot play or decode "${file.name}". Try a standard H.264 MP4 or VP8/VP9 WebM file.`,
+        ),
+      );
+    };
+
+    video.src = objectUrl;
+  });
+}
+
+function waitForSeek(video: HTMLVideoElement, targetTime: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error('Video processing was cancelled.'));
+      return;
+    }
+    if (Math.abs(video.currentTime - targetTime) < 0.015) {
+      resolve();
+      return;
+    }
+
+    const onSeeked = () => {
+      cleanup();
+      resolve();
+    };
+    const onError = () => {
+      cleanup();
+      reject(new Error('Video seek failed while reading frames.'));
+    };
+    const onAbort = () => {
+      cleanup();
+      reject(new Error('Video processing was cancelled.'));
+    };
+
+    const timeoutId = window.setTimeout(() => {
+      cleanup();
+      reject(new Error('Video seek timed out.'));
+    }, 8000);
+
+    const cleanup = () => {
+      window.clearTimeout(timeoutId);
+      video.removeEventListener('seeked', onSeeked);
+      video.removeEventListener('error', onError);
+      signal?.removeEventListener('abort', onAbort);
+    };
+
+    video.addEventListener('seeked', onSeeked, { once: true });
+    video.addEventListener('error', onError, { once: true });
+    signal?.addEventListener('abort', onAbort, { once: true });
+    video.currentTime = targetTime;
+  });
+}
+
+/**
+ * Browser-local video re-encoding engine for Video Trimmer (#91) and Video Compressor (#93).
+ * Uses HTMLVideoElement + Canvas + captureStream + Web Audio MediaStream routing + MediaRecorder.
+ * Transparently re-encodes in real time (never falsely claims lossless stream-copy trimming).
+ */
+export async function reencodeVideoSegment(
+  file: File,
+  metadata: VideoMetadata,
+  options: VideoReencodeOptions,
+): Promise<VideoReencodeResult> {
+  if (!isMediaRecorderTypeSupported(options.format.mimeType)) {
+    throw new Error(
+      `This browser does not support MediaRecorder encoding for ${options.format.label} (${options.format.mimeType}).`,
+    );
+  }
+
+  const rangeCheck = validateTrimRange(options.startSec, options.endSec, metadata.duration, {
+    minSegmentSec: 0.2,
+    maxSegmentSec: MEDIA_LIMITS.MAX_VIDEO_COMPRESS_SECONDS,
+  });
+  if (!rangeCheck.valid) {
+    throw new Error(rangeCheck.error ?? 'Invalid video time range.');
+  }
+
+  const { width, height } = calculateScaledDimensions(
+    metadata.width,
+    metadata.height,
+    options.targetWidth,
+  );
+  const fps = Math.max(10, Math.min(60, options.fps ?? 30));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  if (typeof canvas.captureStream !== 'function') {
+    throw new Error(
+      'This browser does not support HTMLCanvasElement.captureStream(), which is required for browser-local video re-encoding.',
+    );
+  }
+  const ctx2d = canvas.getContext('2d');
+  if (!ctx2d) {
+    throw new Error('Could not initialize 2D canvas context for video encoding.');
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.src = objectUrl;
+  video.playsInline = true;
+  video.crossOrigin = 'anonymous';
+  video.preload = 'auto';
+
+  let audioCtx: AudioContext | null = null;
+  let audioDest: MediaStreamAudioDestinationNode | null = null;
+  let audioIncluded = false;
+  let audioNote: string | undefined;
+  let canvasStream: MediaStream | null = null;
+  let combinedStream: MediaStream | null = null;
+  let rafId: number | null = null;
+
+  const cleanup = () => {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    try {
+      video.pause();
+    } catch {
+      // Ignore
+    }
+    video.removeAttribute('src');
+    try {
+      video.load();
+    } catch {
+      // Ignore
+    }
+    canvasStream?.getTracks().forEach((t) => t.stop());
+    combinedStream?.getTracks().forEach((t) => t.stop());
+    audioDest?.stream.getTracks().forEach((t) => t.stop());
+    if (audioCtx) {
+      void audioCtx.close().catch(() => {});
+      audioCtx = null;
+    }
+    canvas.width = 0;
+    canvas.height = 0;
+    URL.revokeObjectURL(objectUrl);
+  };
+
+  try {
+    options.onProgress?.(5, 'Loading source video stream...');
+    await new Promise<void>((resolve, reject) => {
+      const onCanPlay = () => {
+        video.removeEventListener('canplay', onCanPlay);
+        video.removeEventListener('error', onError);
+        resolve();
+      };
+      const onError = () => {
+        video.removeEventListener('canplay', onCanPlay);
+        video.removeEventListener('error', onError);
+        reject(new Error(`Unable to decode video stream for "${file.name}".`));
+      };
+      video.addEventListener('canplay', onCanPlay, { once: true });
+      video.addEventListener('error', onError, { once: true });
+      video.load();
+    });
+
+    await waitForSeek(video, options.startSec, options.signal);
+
+    canvasStream = canvas.captureStream(fps);
+    const tracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
+
+    // Preserve audio via Web Audio MediaStreamAudioDestinationNode when requested and supported
+    if (options.preserveAudio !== false) {
+      const AudioCtx = getAudioContextConstructor();
+      if (AudioCtx) {
+        try {
+          audioCtx = new AudioCtx();
+          const mediaSource = audioCtx.createMediaElementSource(video);
+          audioDest = audioCtx.createMediaStreamDestination();
+          mediaSource.connect(audioDest);
+          // Do not connect to audioCtx.destination so re-encoding stays silent
+          const audioTracks = audioDest.stream.getAudioTracks();
+          if (audioTracks.length > 0) {
+            tracks.push(...audioTracks);
+            audioIncluded = true;
+          }
+        } catch {
+          audioNote =
+            'Audio track capture was unavailable in this browser; output contains video only.';
+          video.muted = true;
+        }
+      } else {
+        audioNote = 'Web Audio API unavailable; output contains video only.';
+        video.muted = true;
+      }
+    } else {
+      video.muted = true;
+    }
+
+    combinedStream = new MediaStream(tracks);
+    const chunks: Blob[] = [];
+    const recorder = new MediaRecorder(combinedStream, {
+      mimeType: options.format.mimeType,
+      videoBitsPerSecond: options.videoBitsPerSecond,
+      audioBitsPerSecond: audioIncluded ? (options.audioBitsPerSecond ?? 128_000) : undefined,
+    });
+
+    const segmentDuration = Math.max(0.1, options.endSec - options.startSec);
+
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      let settled = false;
+
+      const finishRecording = () => {
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        try {
+          video.pause();
+        } catch {
+          // Ignore
+        }
+        if (recorder.state !== 'inactive') {
+          recorder.stop();
+        }
+      };
+
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        finishRecording();
+        reject(new Error('Video processing was cancelled.'));
+      };
+
+      if (options.signal?.aborted) {
+        onAbort();
+        return;
+      }
+      options.signal?.addEventListener('abort', onAbort, { once: true });
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          chunks.push(ev.data);
+        }
+      };
+
+      recorder.onerror = () => {
+        if (settled) return;
+        settled = true;
+        options.signal?.removeEventListener('abort', onAbort);
+        reject(new Error(`Browser MediaRecorder error while encoding ${options.format.label}.`));
+      };
+
+      recorder.onstop = () => {
+        if (settled) return;
+        settled = true;
+        options.signal?.removeEventListener('abort', onAbort);
+        const outBlob = new Blob(chunks, { type: options.format.mimeType });
+        if (outBlob.size === 0) {
+          reject(new Error('Re-encoded video output was empty (0 bytes).'));
+          return;
+        }
+        options.onProgress?.(100, 'Video re-encoding complete.');
+        resolve(outBlob);
+      };
+
+      const drawFrame = () => {
+        if (settled) return;
+        ctx2d.drawImage(video, 0, 0, width, height);
+        const elapsed = Math.max(0, video.currentTime - options.startSec);
+        const pct = Math.min(96, Math.round(10 + (elapsed / segmentDuration) * 86));
+        options.onProgress?.(
+          pct,
+          `Re-encoding video locally (${elapsed.toFixed(1)}s / ${segmentDuration.toFixed(1)}s)...`,
+        );
+
+        if (video.currentTime >= options.endSec - 0.03 || video.ended) {
+          finishRecording();
+          return;
+        }
+        rafId = requestAnimationFrame(drawFrame);
+      };
+
+      video.onended = () => {
+        if (!settled) finishRecording();
+      };
+
+      // Draw initial frame before starting MediaRecorder
+      ctx2d.drawImage(video, 0, 0, width, height);
+      recorder.start(250);
+      void video
+        .play()
+        .then(() => {
+          rafId = requestAnimationFrame(drawFrame);
+        })
+        .catch(() => {
+          if (!settled) {
+            settled = true;
+            options.signal?.removeEventListener('abort', onAbort);
+            reject(
+              new Error(
+                'Browser blocked local video playback required for re-encoding. Click Export directly to trigger playback.',
+              ),
+            );
+          }
+        });
+    });
+
+    const outName = generateOutputFilename(file.name, options.suffix, options.format.extension);
+    return {
+      blob,
+      fileName: outName,
+      mimeType: options.format.mimeType,
+      width,
+      height,
+      durationSeconds: rangeCheck.segmentDuration,
+      sizeBytes: blob.size,
+      audioIncluded,
+      note: audioNote,
+    };
+  } finally {
+    cleanup();
+  }
+}
+
+export interface ExtractedGifFrames {
+  width: number;
+  height: number;
+  delayMs: number;
+  frames: Uint8ClampedArray[];
+}
+
+/**
+ * Extracts evenly spaced RGBA video frames for Video to GIF (#92) with strict duration/frame caps.
+ */
+export async function extractVideoFramesForGif(
+  file: File,
+  metadata: VideoMetadata,
+  options: {
+    startSec: number;
+    endSec: number;
+    fps: number;
+    targetWidth: number;
+    signal?: AbortSignal;
+    onProgress?: (percent: number, message: string) => void;
+  },
+): Promise<ExtractedGifFrames> {
+  const rangeCheck = validateTrimRange(options.startSec, options.endSec, metadata.duration, {
+    minSegmentSec: 0.2,
+    maxSegmentSec: MEDIA_LIMITS.MAX_GIF_DURATION_SECONDS,
+  });
+  if (!rangeCheck.valid) {
+    throw new Error(rangeCheck.error ?? 'Invalid GIF clip duration.');
+  }
+
+  const safeFps = Math.max(2, Math.min(20, Math.round(options.fps)));
+  const clampedTargetWidth = Math.max(
+    MEDIA_LIMITS.MIN_GIF_WIDTH,
+    Math.min(MEDIA_LIMITS.MAX_GIF_WIDTH, Math.round(options.targetWidth)),
+  );
+  const { width, height } = calculateScaledDimensions(
+    metadata.width,
+    metadata.height,
+    clampedTargetWidth,
+  );
+
+  const rawFrameCount = Math.max(2, Math.round(rangeCheck.segmentDuration * safeFps));
+  if (rawFrameCount > MEDIA_LIMITS.MAX_GIF_FRAMES) {
+    throw new Error(
+      `Requested GIF requires ${rawFrameCount} frames, exceeding the ${MEDIA_LIMITS.MAX_GIF_FRAMES}-frame browser memory limit. Lower the FPS or shorten the clip.`,
+    );
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx2d = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx2d) {
+    throw new Error('Could not initialize 2D canvas context for GIF frame extraction.');
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.src = objectUrl;
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const onLoaded = () => {
+        video.removeEventListener('loadeddata', onLoaded);
+        video.removeEventListener('error', onError);
+        resolve();
+      };
+      const onError = () => {
+        video.removeEventListener('loadeddata', onLoaded);
+        video.removeEventListener('error', onError);
+        reject(new Error(`Unable to decode "${file.name}" for GIF extraction.`));
+      };
+      video.addEventListener('loadeddata', onLoaded, { once: true });
+      video.addEventListener('error', onError, { once: true });
+      video.load();
+    });
+
+    const frames: Uint8ClampedArray[] = [];
+    const stepSec = 1 / safeFps;
+
+    for (let i = 0; i < rawFrameCount; i += 1) {
+      if (options.signal?.aborted) {
+        throw new Error('GIF creation was cancelled.');
+      }
+      const targetTime = Math.min(metadata.duration - 0.01, options.startSec + i * stepSec);
+      await waitForSeek(video, targetTime, options.signal);
+      ctx2d.drawImage(video, 0, 0, width, height);
+      const imageData = ctx2d.getImageData(0, 0, width, height);
+      frames.push(new Uint8ClampedArray(imageData.data));
+
+      const pct = Math.round(((i + 1) / rawFrameCount) * 55);
+      options.onProgress?.(pct, `Extracting frame ${i + 1} of ${rawFrameCount}...`);
+    }
+
+    return {
+      width,
+      height,
+      delayMs: Math.round(1000 / safeFps),
+      frames,
+    };
+  } finally {
+    video.pause();
+    video.removeAttribute('src');
+    try {
+      video.load();
+    } catch {
+      // Ignore
+    }
+    canvas.width = 0;
+    canvas.height = 0;
+    URL.revokeObjectURL(objectUrl);
+  }
+}

@@ -1,0 +1,306 @@
+import {
+  createBlobOutput,
+  generateOutputFilename,
+  readFileAsArrayBuffer,
+  sanitizeFilename,
+} from '../fileService';
+import { validateSingleFile } from '../fileValidationService';
+import {
+  countFormulaTriggerCells,
+  serializeCsv,
+  type ResolvedCsvDelimiter,
+} from './csvCoreService';
+import type { FileValidationRule, ToolOutputItem } from '../../types/engine';
+
+export interface ExcelCell {
+  displayValue: string;
+  rawValue: string;
+  formula?: string;
+  type: string;
+}
+
+export interface ExcelSheetData {
+  name: string;
+  headers: string[];
+  rows: ExcelCell[][];
+  rowCount: number;
+  columnCount: number;
+  hasFormulas: boolean;
+  truncatedRows: number;
+  truncatedCols: number;
+}
+
+export interface ParsedExcelWorkbook {
+  fileName: string;
+  fileSizeBytes: number;
+  sheetNames: string[];
+  sheets: ExcelSheetData[];
+  warnings: string[];
+}
+
+export interface ExcelCsvExportOptions {
+  delimiter?: ResolvedCsvDelimiter;
+  valueMode?: 'values' | 'formulas';
+  protectFormulaInjection?: boolean;
+  includeUtf8Bom?: boolean;
+}
+
+export const EXCEL_MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB safety cap
+const MAX_EXCEL_ROWS = 50000;
+const MAX_EXCEL_COLS = 500;
+
+export const EXCEL_FILE_VALIDATION_RULES: FileValidationRule = {
+  allowedExtensions: ['.xlsx', '.xls'],
+  allowedMimeTypes: [
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-excel',
+    'application/zip',
+    'application/octet-stream',
+  ],
+  maxFileSizeBytes: EXCEL_MAX_FILE_SIZE_BYTES,
+  allowEmptyFiles: false,
+  verifySignature: true,
+};
+
+function columnIndexToLetter(index: number): string {
+  let n = index + 1;
+  let result = '';
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    result = String.fromCharCode(65 + rem) + result;
+    n = Math.floor((n - 1) / 26);
+  }
+  return result;
+}
+
+/**
+ * Lazily loads SheetJS (xlsx) and parses .xlsx / .xls files strictly in browser memory.
+ * Macros/VBA are never loaded or executed (bookVBA: false).
+ */
+export async function parseExcelWorkbook(file: File): Promise<ParsedExcelWorkbook> {
+  const validation = await validateSingleFile(file, EXCEL_FILE_VALIDATION_RULES);
+  if (!validation.valid) {
+    throw new Error(validation.errors[0]?.message ?? 'Invalid Excel workbook selected.');
+  }
+
+  const buffer = await readFileAsArrayBuffer(file);
+  const XLSX = await import('xlsx');
+
+  let workbook: import('xlsx').WorkBook;
+  try {
+    workbook = XLSX.read(new Uint8Array(buffer), {
+      type: 'array',
+      cellFormula: true,
+      cellNF: true,
+      cellDates: false,
+      cellHTML: false,
+      bookVBA: false,
+      bookFiles: false,
+      WTF: false,
+    });
+  } catch (err) {
+    throw new Error(
+      `Unable to parse "${file.name}" as a valid Excel workbook. The file may be password-protected or corrupted.`,
+      { cause: err },
+    );
+  }
+
+  const sheetNames = Array.isArray(workbook.SheetNames) ? workbook.SheetNames : [];
+  if (sheetNames.length === 0) {
+    throw new Error(`"${file.name}" does not contain any readable worksheets.`);
+  }
+
+  const warnings: string[] = [
+    'Excel macros (VBA), embedded charts, pivot tables, images, and conditional styling are not executed or rendered.',
+  ];
+
+  const sheets: ExcelSheetData[] = sheetNames.map((sheetName) => {
+    const ws = workbook.Sheets[sheetName];
+    if (!ws || !ws['!ref']) {
+      return {
+        name: sheetName,
+        headers: [],
+        rows: [],
+        rowCount: 0,
+        columnCount: 0,
+        hasFormulas: false,
+        truncatedRows: 0,
+        truncatedCols: 0,
+      };
+    }
+
+    const range = XLSX.utils.decode_range(ws['!ref']);
+    const totalRows = Math.max(0, range.e.r - range.s.r + 1);
+    const totalCols = Math.max(0, range.e.c - range.s.c + 1);
+
+    const cappedRows = Math.min(totalRows, MAX_EXCEL_ROWS);
+    const cappedCols = Math.min(totalCols, MAX_EXCEL_COLS);
+    const truncatedRows = Math.max(0, totalRows - cappedRows);
+    const truncatedCols = Math.max(0, totalCols - cappedCols);
+
+    if (truncatedRows > 0) {
+      warnings.push(
+        `Worksheet "${sheetName}" exceeded ${MAX_EXCEL_ROWS.toLocaleString()} rows; showing the first ${MAX_EXCEL_ROWS.toLocaleString()} rows to protect browser memory.`,
+      );
+    }
+    if (truncatedCols > 0) {
+      warnings.push(
+        `Worksheet "${sheetName}" exceeded ${MAX_EXCEL_COLS} columns; showing the first ${MAX_EXCEL_COLS} columns.`,
+      );
+    }
+
+    const headers = Array.from({ length: cappedCols }, (_, idx) =>
+      columnIndexToLetter(range.s.c + idx),
+    );
+
+    const rows: ExcelCell[][] = [];
+    let hasFormulas = false;
+
+    for (let r = 0; r < cappedRows; r += 1) {
+      const rowCells: ExcelCell[] = [];
+      for (let c = 0; c < cappedCols; c += 1) {
+        const address = XLSX.utils.encode_cell({ r: range.s.r + r, c: range.s.c + c });
+        const cell = ws[address] as import('xlsx').CellObject | undefined;
+        if (!cell) {
+          rowCells.push({ displayValue: '', rawValue: '', type: 'empty' });
+          continue;
+        }
+
+        const formula = typeof cell.f === 'string' && cell.f.length > 0 ? `=${cell.f}` : undefined;
+        if (formula) {
+          hasFormulas = true;
+        }
+
+        const formatted =
+          typeof cell.w === 'string'
+            ? cell.w
+            : cell.v === null || cell.v === undefined
+              ? ''
+              : String(cell.v);
+
+        const raw =
+          cell.v === null || cell.v === undefined ? '' : String(cell.v);
+
+        rowCells.push({
+          displayValue: formatted,
+          rawValue: raw,
+          formula,
+          type: cell.t ?? 's',
+        });
+      }
+      rows.push(rowCells);
+    }
+
+    return {
+      name: sheetName,
+      headers,
+      rows,
+      rowCount: rows.length,
+      columnCount: headers.length,
+      hasFormulas,
+      truncatedRows,
+      truncatedCols,
+    };
+  });
+
+  return {
+    fileName: file.name,
+    fileSizeBytes: file.size,
+    sheetNames,
+    sheets,
+    warnings,
+  };
+}
+
+export function getExcelSheetStringMatrix(
+  sheet: ExcelSheetData,
+  valueMode: 'values' | 'formulas' = 'values',
+): string[][] {
+  return sheet.rows.map((row) =>
+    row.map((cell) => {
+      if (valueMode === 'formulas' && cell.formula) {
+        return cell.formula;
+      }
+      return cell.displayValue;
+    }),
+  );
+}
+
+/**
+ * Converts a single Excel worksheet into RFC 4180 CSV text.
+ * Row 1 of the worksheet is treated as the CSV header row when present.
+ */
+export function convertExcelSheetToCsv(
+  sheet: ExcelSheetData,
+  options: ExcelCsvExportOptions = {},
+): {
+  csvText: string;
+  headers: string[];
+  rows: string[][];
+  protectedFormulaCells: number;
+} {
+  const delimiter = options.delimiter ?? ',';
+  const valueMode = options.valueMode ?? 'values';
+  const protectFormulaInjection = options.protectFormulaInjection ?? true;
+  const includeUtf8Bom = options.includeUtf8Bom ?? true;
+
+  const matrix = getExcelSheetStringMatrix(sheet, valueMode);
+  if (matrix.length === 0) {
+    return {
+      csvText: includeUtf8Bom ? '\uFEFF' : '',
+      headers: [],
+      rows: [],
+      protectedFormulaCells: 0,
+    };
+  }
+
+  const [headers, ...rows] = matrix;
+  const protectedFormulaCells = protectFormulaInjection
+    ? countFormulaTriggerCells(headers, rows)
+    : 0;
+
+  const csvText = serializeCsv(headers, rows, {
+    delimiter,
+    protectFormulaInjection,
+    includeUtf8Bom,
+  });
+
+  return {
+    csvText,
+    headers,
+    rows,
+    protectedFormulaCells,
+  };
+}
+
+/**
+ * Converts selected or all worksheets from a parsed workbook into downloadable ToolOutputItem entries
+ * compatible with Toolora's createZipFromOutputs batch download engine.
+ */
+export function convertExcelSheetsToOutputs(
+  workbook: ParsedExcelWorkbook,
+  sheetNamesToExport: string[],
+  options: ExcelCsvExportOptions = {},
+): ToolOutputItem[] {
+  const stem = sanitizeFilename(workbook.fileName.replace(/\.(xlsx|xls)$/i, ''), 'workbook');
+  const selectedSet = new Set(sheetNamesToExport);
+  const targets = workbook.sheets.filter((s) => selectedSet.has(s.name));
+
+  return targets.map((sheet) => {
+    const converted = convertExcelSheetToCsv(sheet, options);
+    const safeSheet = sanitizeFilename(sheet.name, 'sheet');
+    const fileName = generateOutputFilename(stem, safeSheet, '.csv');
+
+    return createBlobOutput(converted.csvText, {
+      label: `${sheet.name} (${sheet.rowCount.toLocaleString()} rows)`,
+      fileName,
+      mimeType: 'text/csv;charset=utf-8',
+      kind: 'file',
+      metadata: {
+        Worksheet: sheet.name,
+        Rows: sheet.rowCount,
+        Columns: sheet.columnCount,
+      },
+    });
+  });
+}

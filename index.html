@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Toolora — Free Online Tools for Everyday Work</title>
+    <meta
+      name="description"
+      content="Free, simple and privacy-first online tools for PDFs, images, developers, spreadsheets, business, calculators, text, design, QR codes, media, and productivity."
+    />
+    <meta property="og:title" content="Toolora — Free Online Tools for Everyday Work" />
+    <meta
+      property="og:description"
+      content="Everything you need in one simple toolkit. 100% free browser-based tools with no sign-up required."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Toolora" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Toolora — Free Online Tools for Everyday Work" />
+    <meta
+      name="twitter:description"
+      content="Everything you need in one simple toolkit. 100% free browser-based tools with no sign-up required."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('toolora_theme');
+          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = stored === 'dark' || ((!stored || stored === 'system') && prefersDark);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Toolora",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "All",
+        "description": "Free, privacy-first browser-based online tools platform for PDFs, images, developers, spreadsheets, business, finance, text, design, QR codes, media, security, and productivity.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
+  </head>
+  <body class="bg-white text-slate-900 antialiased dark:bg-[#0B1120] dark:text-slate-100">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

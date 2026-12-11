@@ -1,0 +1,660 @@
+import { degrees, PDFDocument, rgb, StandardFonts } from 'pdf-lib';
+import type { ProcessingProgress } from '../../types/engine';
+import { generateOutputFilename } from '../fileService';
+import { hexToRgbNormalized, type ParsedRangeGroup } from './pdfPageRange';
+
+export interface PdfMetadataInfo {
+  title: string | null;
+  author: string | null;
+  subject: string | null;
+  keywords: string | null;
+  creator: string | null;
+  producer: string | null;
+  creationDate: string | null;
+  modificationDate: string | null;
+  pageCount: number;
+  pages: Array<{
+    pageNumber: number;
+    widthPt: number;
+    heightPt: number;
+    rotation: number;
+  }>;
+  isEncrypted: boolean;
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw new DOMException('Operation was cancelled.', 'AbortError');
+  }
+}
+
+async function loadEditablePdf(bytes: Uint8Array | ArrayBuffer): Promise<PDFDocument> {
+  try {
+    return await PDFDocument.load(bytes, { updateMetadata: false });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/encrypted/i.test(message)) {
+      throw new Error(
+        'This PDF is password-protected or encrypted. Unlock it first with the PDF Protection & Unlocking tool.',
+        { cause: error },
+      );
+    }
+    throw new Error(
+      'Unable to parse this PDF. The file may be corrupted or use an unsupported PDF structure.',
+      { cause: error },
+    );
+  }
+}
+
+export async function getPdfPageCount(bytes: Uint8Array | ArrayBuffer): Promise<number> {
+  const doc = await loadEditablePdf(bytes);
+  return doc.getPageCount();
+}
+
+export async function inspectPdfMetadata(
+  bytes: Uint8Array | ArrayBuffer,
+): Promise<PdfMetadataInfo> {
+  let doc: PDFDocument;
+  let isEncrypted = false;
+  try {
+    doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/encrypted/i.test(message)) {
+      isEncrypted = true;
+      doc = await PDFDocument.load(bytes, {
+        ignoreEncryption: true,
+        updateMetadata: false,
+      });
+    } else {
+      throw new Error('Could not read PDF metadata. The file may be corrupted.', { cause: error });
+    }
+  }
+
+  const rawPages = doc.getPages();
+  const pages = rawPages.map((page, index) => {
+    const { width, height } = page.getSize();
+    return {
+      pageNumber: index + 1,
+      widthPt: Math.round(width * 10) / 10,
+      heightPt: Math.round(height * 10) / 10,
+      rotation: page.getRotation().angle,
+    };
+  });
+
+  const safeDate = (fn: () => Date | undefined): string | null => {
+    try {
+      const value = fn();
+      return value && !Number.isNaN(value.getTime()) ? value.toISOString() : null;
+    } catch {
+      return null;
+    }
+  };
+
+  return {
+    title: doc.getTitle() ?? null,
+    author: doc.getAuthor() ?? null,
+    subject: doc.getSubject() ?? null,
+    keywords: doc.getKeywords() ?? null,
+    creator: doc.getCreator() ?? null,
+    producer: doc.getProducer() ?? null,
+    creationDate: safeDate(() => doc.getCreationDate()),
+    modificationDate: safeDate(() => doc.getModificationDate()),
+    pageCount: doc.getPageCount(),
+    pages,
+    isEncrypted,
+  };
+}
+
+/**
+ * Tool 1: Merge multiple PDFs in exact selected order.
+ */
+export async function mergePdfs(
+  sources: Array<{ name: string; bytes: Uint8Array }>,
+  onProgress?: (progress: ProcessingProgress) => void,
+  signal?: AbortSignal,
+): Promise<{ bytes: Uint8Array; pageCount: number }> {
+  if (sources.length < 2) {
+    throw new Error('Select at least two PDF files to merge.');
+  }
+
+  const merged = await PDFDocument.create();
+  let totalPages = 0;
+
+  for (let i = 0; i < sources.length; i += 1) {
+    throwIfAborted(signal);
+    const source = sources[i];
+    onProgress?.({
+      percent: Math.round((i / sources.length) * 85),
+      message: `Reading "${source.name}" (${i + 1} of ${sources.length})...`,
+    });
+
+    const srcDoc = await loadEditablePdf(source.bytes);
+    const copiedPages = await merged.copyPages(srcDoc, srcDoc.getPageIndices());
+    for (const page of copiedPages) {
+      merged.addPage(page);
+      totalPages += 1;
+    }
+  }
+
+  throwIfAborted(signal);
+  onProgress?.({ percent: 92, message: 'Writing merged PDF document...' });
+  const bytes = await merged.save({ useObjectStreams: true });
+  onProgress?.({ percent: 100, message: `Merged ${totalPages} pages successfully.` });
+  return { bytes, pageCount: totalPages };
+}
+
+/**
+ * Tool 2: Split a single PDF into one or more PDF files by page range groups.
+ */
+export async function splitPdf(
+  sourceBytes: Uint8Array,
+  groups: ParsedRangeGroup[],
+  baseFileName: string,
+  onProgress?: (progress: ProcessingProgress) => void,
+  signal?: AbortSignal,
+): Promise<Array<{ fileName: string; label: string; bytes: Uint8Array; pageCount: number }>> {
+  if (groups.length === 0) {
+    throw new Error('Provide at least one valid page or range to split.');
+  }
+
+  const srcDoc = await loadEditablePdf(sourceBytes);
+  const totalPages = srcDoc.getPageCount();
+  const results: Array<{ fileName: string; label: string; bytes: Uint8Array; pageCount: number }> = [];
+
+  for (let i = 0; i < groups.length; i += 1) {
+    throwIfAborted(signal);
+    const group = groups[i];
+    onProgress?.({
+      percent: Math.round((i / groups.length) * 90),
+      message: `Exporting split part ${i + 1} of ${groups.length}...`,
+    });
+
+    const indices = group.pages.map((p) => {
+      if (p < 1 || p > totalPages) {
+        throw new Error(`Page ${p} is out of bounds for this ${totalPages}-page PDF.`);
+      }
+      return p - 1;
+    });
+
+    const outDoc = await PDFDocument.create();
+    const copied = await outDoc.copyPages(srcDoc, indices);
+    for (const page of copied) {
+      outDoc.addPage(page);
+    }
+    const bytes = await outDoc.save({ useObjectStreams: true });
+    results.push({
+      fileName: generateOutputFilename(baseFileName, group.label, '.pdf'),
+      label: `Split (${group.label})`,
+      bytes,
+      pageCount: indices.length,
+    });
+  }
+
+  onProgress?.({ percent: 100, message: `Created ${results.length} split PDF file(s).` });
+  return results;
+}
+
+export type CompressionProfile = 'standard' | 'strip-metadata';
+
+export interface PdfCompressionResult {
+  bytes: Uint8Array;
+  originalSize: number;
+  outputSize: number;
+  savedBytes: number;
+  percentReduction: number;
+  reduced: boolean;
+  pageCount: number;
+  explanation: string;
+}
+
+/**
+ * Tool 3: Realistic, lossless structural PDF optimization in the browser.
+ * Never silently rasterizes vector text into blurry bitmaps and honestly reports actual size change.
+ */
+export async function compressPdf(
+  sourceBytes: Uint8Array,
+  profile: CompressionProfile,
+  onProgress?: (progress: ProcessingProgress) => void,
+  signal?: AbortSignal,
+): Promise<PdfCompressionResult> {
+  throwIfAborted(signal);
+  onProgress?.({ percent: 20, message: 'Inspecting PDF structure...' });
+  const srcDoc = await loadEditablePdf(sourceBytes);
+  const pageCount = srcDoc.getPageCount();
+
+  throwIfAborted(signal);
+  onProgress?.({
+    percent: 55,
+    message: 'Rebuilding clean document structure and removing unreferenced objects...',
+  });
+
+  // Rebuilding via PDFDocument.create() + copyPages() drops incremental edit history and orphaned objects
+  const rebuilt = await PDFDocument.create();
+  const copiedPages = await rebuilt.copyPages(srcDoc, srcDoc.getPageIndices());
+  for (const page of copiedPages) {
+    rebuilt.addPage(page);
+  }
+
+  if (profile === 'standard') {
+    const title = srcDoc.getTitle();
+    const author = srcDoc.getAuthor();
+    const subject = srcDoc.getSubject();
+    if (title) rebuilt.setTitle(title);
+    if (author) rebuilt.setAuthor(author);
+    if (subject) rebuilt.setSubject(subject);
+  } else {
+    // Strip optional metadata fields to trim overhead further
+    rebuilt.setTitle('');
+    rebuilt.setAuthor('');
+    rebuilt.setSubject('');
+    rebuilt.setKeywords([]);
+    rebuilt.setCreator('');
+    rebuilt.setProducer('');
+  }
+
+  throwIfAborted(signal);
+  onProgress?.({ percent: 85, message: 'Packing compressed PDF object streams...' });
+  const outputBytes = await rebuilt.save({
+    useObjectStreams: true,
+    addDefaultPage: false,
+    objectsPerTick: 100,
+  });
+
+  const originalSize = sourceBytes.byteLength;
+  const outputSize = outputBytes.byteLength;
+  const savedBytes = originalSize - outputSize;
+  const percentReduction =
+    originalSize > 0 ? Math.round(((originalSize - outputSize) / originalSize) * 1000) / 10 : 0;
+  const reduced = outputSize < originalSize;
+
+  let explanation: string;
+  if (reduced && percentReduction >= 2) {
+    explanation = `Reduced file size by ${percentReduction}% losslessly by removing unused PDF objects and repacking object streams without degrading text or image quality.`;
+  } else if (reduced) {
+    explanation = `Achieved a modest ${percentReduction}% lossless reduction. Most of this PDF's size comes from already-compressed fonts or embedded images.`;
+  } else {
+    explanation =
+      'This PDF is already tightly compressed or contains pre-compressed embedded images. Browser-side lossless optimization cannot shrink it further without destructive image downsampling.';
+  }
+
+  onProgress?.({ percent: 100, message: 'Optimization analysis complete.' });
+
+  return {
+    bytes: outputBytes,
+    originalSize,
+    outputSize,
+    savedBytes,
+    percentReduction,
+    reduced,
+    pageCount,
+    explanation,
+  };
+}
+
+/**
+ * Tool 4: Rotate individual or all PDF pages while preserving content and dimensions.
+ */
+export async function rotatePdf(
+  sourceBytes: Uint8Array,
+  pageRotationDeltas: Record<number, number>, // 1-based pageNumber -> degrees (0, 90, 180, 270)
+  onProgress?: (progress: ProcessingProgress) => void,
+  signal?: AbortSignal,
+): Promise<{ bytes: Uint8Array; pageCount: number; rotatedCount: number }> {
+  throwIfAborted(signal);
+  onProgress?.({ percent: 25, message: 'Loading PDF pages...' });
+  const doc = await loadEditablePdf(sourceBytes);
+  const pages = doc.getPages();
+  let rotatedCount = 0;
+
+  pages.forEach((page, index) => {
+    const delta = pageRotationDeltas[index + 1] ?? 0;
+    const normalizedDelta = ((delta % 360) + 360) % 360;
+    if (normalizedDelta !== 0) {
+      const current = page.getRotation().angle;
+      page.setRotation(degrees((current + normalizedDelta) % 360));
+      rotatedCount += 1;
+    }
+  });
+
+  throwIfAborted(signal);
+  onProgress?.({ percent: 80, message: 'Saving rotated PDF...' });
+  const bytes = await doc.save({ useObjectStreams: true });
+  onProgress?.({ percent: 100, message: `Updated rotation on ${rotatedCount} page(s).` });
+  return { bytes, pageCount: pages.length, rotatedCount };
+}
+
+export interface ReorderPageSpec {
+  sourcePageNumber: number; // 1-based
+  rotationDelta?: number; // 0, 90, 180, 270
+}
+
+/**
+ * Tool 5: Reorder, rotate, and optionally delete PDF pages.
+ */
+export async function reorderPdf(
+  sourceBytes: Uint8Array,
+  specs: ReorderPageSpec[],
+  onProgress?: (progress: ProcessingProgress) => void,
+  signal?: AbortSignal,
+): Promise<{ bytes: Uint8Array; pageCount: number }> {
+  if (specs.length === 0) {
+    throw new Error('Keep at least one page before exporting.');
+  }
+
+  throwIfAborted(signal);
+  onProgress?.({ percent: 25, message: 'Loading source document...' });
+  const srcDoc = await loadEditablePdf(sourceBytes);
+  const totalPages = srcDoc.getPageCount();
+
+  const indices = specs.map((spec) => {
+    if (spec.sourcePageNumber < 1 || spec.sourcePageNumber > totalPages) {
+      throw new Error(`Page ${spec.sourcePageNumber} does not exist in source PDF.`);
+    }
+    return spec.sourcePageNumber - 1;
+  });
+
+  const outDoc = await PDFDocument.create();
+  const copied = await outDoc.copyPages(srcDoc, indices);
+
+  copied.forEach((page, i) => {
+    const delta = ((specs[i].rotationDelta ?? 0) % 360 + 360) % 360;
+    if (delta !== 0) {
+      page.setRotation(degrees((page.getRotation().angle + delta) % 360));
+    }
+    outDoc.addPage(page);
+  });
+
+  throwIfAborted(signal);
+  onProgress?.({ percent: 85, message: 'Exporting reordered PDF...' });
+  const bytes = await outDoc.save({ useObjectStreams: true });
+  onProgress?.({ percent: 100, message: `Exported ${copied.length} page(s) in new order.` });
+  return { bytes, pageCount: copied.length };
+}
+
+/**
+ * Tool 6: Extract selected 1-based pages into a new PDF.
+ */
+export async function extractPdfPages(
+  sourceBytes: Uint8Array,
+  pageNumbers1Based: number[],
+  onProgress?: (progress: ProcessingProgress) => void,
+  signal?: AbortSignal,
+): Promise<{ bytes: Uint8Array; pageCount: number }> {
+  return reorderPdf(
+    sourceBytes,
+    pageNumbers1Based.map((pageNumber) => ({ sourcePageNumber: pageNumber })),
+    onProgress,
+    signal,
+  );
+}
+
+export type PageNumberPosition =
+  | 'top-left'
+  | 'top-center'
+  | 'top-right'
+  | 'bottom-left'
+  | 'bottom-center'
+  | 'bottom-right';
+
+export type PageNumberFormat = 'number' | 'page-number' | 'number-of-total' | 'page-number-of-total';
+
+export interface AddPageNumbersOptions {
+  position: PageNumberPosition;
+  fontSize: number;
+  colorHex: string;
+  startNumber: number;
+  format: PageNumberFormat;
+  marginPt: number;
+  skipPages?: number[]; // 1-based page numbers to skip
+}
+
+/**
+ * Tool 7: Stamp customizable page numbers onto PDF pages.
+ */
+export async function addPageNumbers(
+  sourceBytes: Uint8Array,
+  options: AddPageNumbersOptions,
+  onProgress?: (progress: ProcessingProgress) => void,
+  signal?: AbortSignal,
+): Promise<{ bytes: Uint8Array; pageCount: number; numberedCount: number }> {
+  throwIfAborted(signal);
+  onProgress?.({ percent: 20, message: 'Loading PDF...' });
+  const doc = await loadEditablePdf(sourceBytes);
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const pages = doc.getPages();
+  const skipSet = new Set(options.skipPages ?? []);
+  const colorParts = hexToRgbNormalized(options.colorHex);
+  const textColor = rgb(colorParts.r, colorParts.g, colorParts.b);
+
+  const numberedTotal = pages.filter((_, idx) => !skipSet.has(idx + 1)).length;
+  let seq = options.startNumber;
+  let numberedCount = 0;
+
+  pages.forEach((page, idx) => {
+    const pageNum = idx + 1;
+    if (skipSet.has(pageNum)) return;
+
+    const totalDisplay = options.startNumber + numberedTotal - 1;
+    let label: string;
+    switch (options.format) {
+      case 'page-number':
+        label = `Page ${seq}`;
+        break;
+      case 'number-of-total':
+        label = `${seq} / ${totalDisplay}`;
+        break;
+      case 'page-number-of-total':
+        label = `Page ${seq} of ${totalDisplay}`;
+        break;
+      default:
+        label = `${seq}`;
+    }
+
+    const { width, height } = page.getSize();
+    const textWidth = font.widthOfTextAtSize(label, options.fontSize);
+    const margin = Math.max(10, Math.min(120, options.marginPt));
+
+    let x = margin;
+    if (options.position.endsWith('center')) {
+      x = (width - textWidth) / 2;
+    } else if (options.position.endsWith('right')) {
+      x = Math.max(margin, width - textWidth - margin);
+    }
+
+    const y = options.position.startsWith('top')
+      ? Math.max(margin, height - margin - options.fontSize)
+      : margin;
+
+    page.drawText(label, {
+      x,
+      y,
+      size: options.fontSize,
+      font,
+      color: textColor,
+    });
+
+    seq += 1;
+    numberedCount += 1;
+  });
+
+  throwIfAborted(signal);
+  onProgress?.({ percent: 85, message: 'Saving numbered PDF...' });
+  const bytes = await doc.save({ useObjectStreams: true });
+  onProgress?.({ percent: 100, message: `Added page numbers to ${numberedCount} page(s).` });
+  return { bytes, pageCount: pages.length, numberedCount };
+}
+
+export type WatermarkPosition =
+  | 'center'
+  | 'top-left'
+  | 'top-right'
+  | 'bottom-left'
+  | 'bottom-right'
+  | 'tiled';
+
+export interface AddWatermarkOptions {
+  text: string;
+  fontSize: number;
+  colorHex: string;
+  opacity: number; // 0.05..1
+  rotation: number; // degrees
+  position: WatermarkPosition;
+  targetPages?: number[]; // 1-based; omit or empty for all pages
+}
+
+/**
+ * Tool 8: Apply text watermark across all or selected PDF pages.
+ */
+export async function addTextWatermark(
+  sourceBytes: Uint8Array,
+  options: AddWatermarkOptions,
+  onProgress?: (progress: ProcessingProgress) => void,
+  signal?: AbortSignal,
+): Promise<{ bytes: Uint8Array; pageCount: number; watermarkedCount: number }> {
+  const cleanText = options.text.trim();
+  if (!cleanText) {
+    throw new Error('Enter watermark text before applying.');
+  }
+
+  throwIfAborted(signal);
+  onProgress?.({ percent: 20, message: 'Loading PDF...' });
+  const doc = await loadEditablePdf(sourceBytes);
+  const font = await doc.embedFont(StandardFonts.HelveticaBold);
+  const pages = doc.getPages();
+  const targetSet =
+    options.targetPages && options.targetPages.length > 0
+      ? new Set(options.targetPages)
+      : null;
+
+  const { r, g, b } = hexToRgbNormalized(options.colorHex);
+  const color = rgb(r, g, b);
+  const opacity = Math.max(0.05, Math.min(1, options.opacity));
+  let watermarkedCount = 0;
+
+  pages.forEach((page, index) => {
+    const pageNumber = index + 1;
+    if (targetSet && !targetSet.has(pageNumber)) return;
+
+    const { width, height } = page.getSize();
+    const textWidth = font.widthOfTextAtSize(cleanText, options.fontSize);
+
+    if (options.position === 'tiled') {
+      const stepX = Math.max(160, textWidth + 90);
+      const stepY = Math.max(120, options.fontSize * 3.5);
+      for (let x = -40; x < width + 40; x += stepX) {
+        for (let y = 20; y < height + 40; y += stepY) {
+          page.drawText(cleanText, {
+            x,
+            y,
+            size: options.fontSize,
+            font,
+            color,
+            opacity,
+            rotate: degrees(options.rotation),
+          });
+        }
+      }
+    } else {
+      const margin = 40;
+      let x = (width - textWidth) / 2;
+      let y = height / 2;
+
+      if (options.position === 'top-left') {
+        x = margin;
+        y = height - margin - options.fontSize;
+      } else if (options.position === 'top-right') {
+        x = Math.max(margin, width - textWidth - margin);
+        y = height - margin - options.fontSize;
+      } else if (options.position === 'bottom-left') {
+        x = margin;
+        y = margin;
+      } else if (options.position === 'bottom-right') {
+        x = Math.max(margin, width - textWidth - margin);
+        y = margin;
+      }
+
+      page.drawText(cleanText, {
+        x,
+        y,
+        size: options.fontSize,
+        font,
+        color,
+        opacity,
+        rotate: degrees(options.rotation),
+      });
+    }
+
+    watermarkedCount += 1;
+  });
+
+  throwIfAborted(signal);
+  onProgress?.({ percent: 85, message: 'Saving watermarked PDF...' });
+  const bytes = await doc.save({ useObjectStreams: true });
+  onProgress?.({
+    percent: 100,
+    message: `Applied watermark to ${watermarkedCount} page(s).`,
+  });
+  return { bytes, pageCount: pages.length, watermarkedCount };
+}
+
+export interface SignPdfOptions {
+  signatureImageBytes: Uint8Array;
+  signatureMimeType: 'image/png' | 'image/jpeg';
+  pageNumber: number; // 1-based
+  /** Horizontal offset from left edge as ratio 0..1 of page width. */
+  xRatio: number;
+  /** Vertical offset from top edge as ratio 0..1 of page height. */
+  yRatio: number;
+  /** Signature width as ratio 0.05..0.8 of page width. */
+  widthRatio: number;
+}
+
+/**
+ * Tool 9: Embed a visual electronic signature image onto a chosen PDF page.
+ */
+export async function signPdfDocument(
+  sourceBytes: Uint8Array,
+  options: SignPdfOptions,
+  onProgress?: (progress: ProcessingProgress) => void,
+  signal?: AbortSignal,
+): Promise<{ bytes: Uint8Array; pageCount: number }> {
+  throwIfAborted(signal);
+  onProgress?.({ percent: 25, message: 'Loading PDF and embedding signature...' });
+  const doc = await loadEditablePdf(sourceBytes);
+  const pages = doc.getPages();
+
+  if (options.pageNumber < 1 || options.pageNumber > pages.length) {
+    throw new Error(`Target page ${options.pageNumber} is out of range (1–${pages.length}).`);
+  }
+
+  const embeddedImage =
+    options.signatureMimeType === 'image/jpeg'
+      ? await doc.embedJpg(options.signatureImageBytes)
+      : await doc.embedPng(options.signatureImageBytes);
+
+  const page = pages[options.pageNumber - 1];
+  const { width: pageWidth, height: pageHeight } = page.getSize();
+
+  const drawWidth = Math.max(24, Math.min(pageWidth * 0.85, pageWidth * options.widthRatio));
+  const aspectRatio = embeddedImage.height / Math.max(1, embeddedImage.width);
+  const drawHeight = drawWidth * aspectRatio;
+
+  const clampedX = Math.max(0, Math.min(pageWidth - drawWidth, pageWidth * options.xRatio));
+  // Convert top-origin UI ratio into PDF bottom-origin coordinate space
+  const topOffset = Math.max(0, Math.min(pageHeight - drawHeight, pageHeight * options.yRatio));
+  const pdfY = Math.max(0, pageHeight - topOffset - drawHeight);
+
+  page.drawImage(embeddedImage, {
+    x: clampedX,
+    y: pdfY,
+    width: drawWidth,
+    height: drawHeight,
+  });
+
+  throwIfAborted(signal);
+  onProgress?.({ percent: 85, message: 'Saving signed PDF...' });
+  const bytes = await doc.save({ useObjectStreams: true });
+  onProgress?.({ percent: 100, message: 'Visual signature embedded successfully.' });
+  return { bytes, pageCount: pages.length };
+}

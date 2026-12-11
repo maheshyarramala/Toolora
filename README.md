@@ -1,11 +1,69 @@
-<div align="center">
+# Toolora — Free Online Tools Platform
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**Everything You Need. One Simple Toolkit.**
 
-  <h1>Built with AI Studio</h2>
+Toolora is a free, privacy-first, browser-based online tools platform designed to cover 106 everyday utilities across 12 categories: PDF, Image, Developer, Data & Spreadsheets, Business, Calculators, Text, Design, QR & Barcode, Media, Security, and Productivity.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+---
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Current Status: Phase 9 Complete — All 106 Browser-Local Tools Live Across 12 Categories (0 Coming Soon)
 
-</div>
+- **Phase 1 (Completed):** Brand identity, design system, light/dark/system themes, responsive homepage, header & mobile drawer, footer, global search (`Ctrl/Cmd + K`), all 12 category pages, complete 106-tool registry, recently viewed tools (`localStorage`), SEO metadata, sitemap, robots.txt, and base tests.
+- **Phase 2 (Completed):** Reusable Tool Engine (`FileUploader`, `ProcessingStatusBar`, `OutputPanel`, `ToolWorkspace`), centralized `fileValidationService` with binary magic-byte signature verification, `fileService` with sanitized filenames, Blob URL lifecycle manager (`ObjectUrlManager`), multi-file ZIP packaging (`JSZip`), 8-state `useProcessingLifecycle` hook, reusable Web Worker runner (`workerClient`, `workerProtocol`, `useWorkerTask`), and full source ESLint linting.
+- **Phase 3 (Completed):** Complete 12-tool PDF Suite powered by `pdf-lib`, `pdfjs-dist` (with Vite-bundled local worker), and `JSZip`.
+- **Phase 4 (Completed):** Complete 12-tool Image Suite powered by HTML5 Canvas, `createImageBitmap`, strict SVG sanitization, `exifr` (real EXIF parsing), lazy-loaded `@imgly/background-removal` (browser-local ONNX neural segmentation), and `JSZip`.
+- **Phase 5 (Completed):** Complete 15-tool Developer Tools Suite (#25–#39) powered by native browser APIs, Web Crypto, isolated Web Workers, lazy-loaded `prettier` + `terser`, `sql-formatter`, `js-yaml`, `marked`, `dompurify`, and `diff`.
+- **Phase 6 (Completed):** Complete 8-tool Data & Spreadsheet Suite (#40–#47) powered by `papaparse` (MIT), lazy-loaded SheetJS `xlsx@0.20.3` (Apache-2.0, patched against `GHSA-4r6h-8v6p-xvw6` and `GHSA-5pgg-2g8v-p4x9`), and `JSZip`.
+- **Phase 7 (Completed):** Complete 28-tool Business (#48–#55), Calculators (#56–#65), and Text (#66–#75) Suites — local multi-page PDF/print/CSV/300-DPI PNG business document generators powered by lazy-loaded `pdf-lib` & Canvas, decimal-safe financial & DST-immune calendar date calculators with accessible SVG charts, and Unicode grapheme-safe text utilities with ReDoS protection.
+- **Phase 8 (Completed):** Complete 21-tool Design (#76–#83), QR & Barcode (#84–#88), and Productivity (#99–#106) Suites — exact WCAG 2.1 contrast & color harmony CSS generators, browser-local QR generation (`qrcode`), local image/opt-in camera QR scanning (`jsqr`), GS1-validated linear barcodes (`jsbarcode`), SI/NIST/IEC unit conversion, manual-rate currency calculator, stopwatch/countdown timers, DST-proof date & calendar tools, IANA World Clock, and session-only-by-default Daily Planner.
+- **Phase 9 (Completed):** Complete 10-tool Media (#89–#93) & Security (#94–#98) Suites — Web Audio PCM WAV/MediaRecorder Audio Converter & Trimmer, Canvas + MediaRecorder Video Trimmer & Compressor with honest real-time re-encoding & codec capability disclosures, dedicated Web Worker GIF89a Video to GIF (`gifenc`, MIT, zero deps), Web Crypto CSPRNG Password & Secure Random Generators, magic-byte File Type & Signature Inspector (resolving duplicate SHA entry cleanly with `/tools/sha-hash-generator` redirecting to canonical `/tools/hash-generator`), NIST-verified File Checksum Calculator, and UTF-8-safe Text Encoding/Decoding Tool.
+- **Next Up:** Phase 10 is reserved for final QA, security hardening, SEO, and deployment preparation after Phase 9 review and approval.
+
+## Core Principles
+
+1. **100% Free** — No paywalls, no subscriptions, no mandatory accounts.
+2. **Privacy-First** — Browser-local processing by default so files stay on your device.
+3. **Honest Capabilities** — Transparent codec, file-size, real-time re-encoding, and security boundary disclosures; zero fake progress bars or simulated outputs.
+4. **Zero Paid AI Dependencies** — Built on reliable open web standards and browser APIs.
+
+## Getting Started Locally
+
+### Prerequisites
+- Node.js 20+ and npm
+
+### Install Dependencies
+```bash
+npm install
+```
+
+### Run Development Server
+```bash
+npm run dev
+```
+The app runs at `http://localhost:3000`.
+
+### Run Automated Tests
+```bash
+npm run test
+```
+
+### Run TypeScript & ESLint Checks
+```bash
+npm run lint
+```
+
+### Build for Production
+```bash
+npm run build
+```
+The static bundle is generated in `dist/`.
+
+## Documentation Index
+
+- [`PROJECT_ARCHITECTURE.md`](./PROJECT_ARCHITECTURE.md) — Directory structure, routing, state, and how to add tools/categories.
+- [`DEVELOPMENT_ROADMAP.md`](./DEVELOPMENT_ROADMAP.md) — 10-phase delivery plan.
+- [`TOOL_REGISTRY.md`](./TOOL_REGISTRY.md) — Complete list of all 106 planned tools and status tracking.
+- [`TESTING_GUIDE.md`](./TESTING_GUIDE.md) — Testing strategy and commands.
+- [`DEPLOYMENT_GUIDE.md`](./DEPLOYMENT_GUIDE.md) — Cloudflare Pages setup and smoke-test checklist.
+- [`PRIVACY_AND_SECURITY.md`](./PRIVACY_AND_SECURITY.md) — Browser-local architecture and security rules.
+- [`CHANGELOG.md`](./CHANGELOG.md) — Release history.

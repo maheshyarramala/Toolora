@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import { CATEGORIES, CATEGORY_MAP } from '../categories/categories';
+import {
+  getPopularTools,
+  getRelatedTools,
+  getToolBySlug,
+  getToolStatusCounts,
+  getToolsByCategory,
+  searchTools,
+  TOOLS_REGISTRY,
+  TOTAL_CATEGORIES_COUNT,
+  TOTAL_TOOLS_COUNT,
+} from '../registry/toolRegistry';
+
+describe('Toolora Tool Registry & Categories', () => {
+  it('contains all 12 planned categories with unique IDs and routes', () => {
+    expect(TOTAL_CATEGORIES_COUNT).toBe(12);
+    expect(CATEGORIES).toHaveLength(12);
+
+    const ids = new Set(CATEGORIES.map((c) => c.id));
+    const routes = new Set(CATEGORIES.map((c) => c.route));
+    expect(ids.size).toBe(12);
+    expect(routes.size).toBe(12);
+  });
+
+  it('registers exactly 106 planned tools with unique IDs, slugs, and sequential numbers', () => {
+    expect(TOTAL_TOOLS_COUNT).toBe(106);
+    expect(TOOLS_REGISTRY).toHaveLength(106);
+
+    const ids = new Set(TOOLS_REGISTRY.map((t) => t.id));
+    const slugs = new Set(TOOLS_REGISTRY.map((t) => t.slug));
+    expect(ids.size).toBe(106);
+    expect(slugs.size).toBe(106);
+
+    TOOLS_REGISTRY.forEach((tool, idx) => {
+      expect(tool.number).toBe(idx + 1);
+      expect(CATEGORY_MAP[tool.category]).toBeDefined();
+      expect(tool.seo.title.length).toBeGreaterThan(10);
+      expect(tool.seo.description.length).toBeGreaterThan(20);
+      expect(tool.keywords.length).toBeGreaterThan(0);
+    });
+  });
+
+  it('matches the planned per-category tool counts', () => {
+    const expectedCounts: Record<string, number> = {
+      pdf: 12,
+      image: 12,
+      developer: 15,
+      data: 8,
+      business: 8,
+      calculators: 10,
+      text: 10,
+      design: 8,
+      qr: 5,
+      media: 5,
+      security: 5,
+      productivity: 8,
+    };
+
+    for (const [categoryId, expected] of Object.entries(expectedCounts)) {
+      expect(getToolsByCategory(categoryId as keyof typeof CATEGORY_MAP)).toHaveLength(expected);
+    }
+  });
+
+  it('honestly reports Phase 9 tool statuses (106 available across all 12 suites; 0 coming-soon)', () => {
+    const counts = getToolStatusCounts();
+    expect(counts.available).toBe(106);
+    expect(counts['coming-soon']).toBe(0);
+
+    const availableTools = TOOLS_REGISTRY.filter((tool) => tool.status === 'available');
+    expect(availableTools).toHaveLength(106);
+    expect(availableTools.every((tool) => Boolean(tool.component))).toBe(true);
+
+    expect(availableTools.filter((tool) => tool.category === 'pdf')).toHaveLength(12);
+    expect(availableTools.filter((tool) => tool.category === 'image')).toHaveLength(12);
+    expect(availableTools.filter((tool) => tool.category === 'developer')).toHaveLength(15);
+    expect(availableTools.filter((tool) => tool.category === 'data')).toHaveLength(8);
+    expect(availableTools.filter((tool) => tool.category === 'business')).toHaveLength(8);
+    expect(availableTools.filter((tool) => tool.category === 'calculators')).toHaveLength(10);
+    expect(availableTools.filter((tool) => tool.category === 'text')).toHaveLength(10);
+    expect(availableTools.filter((tool) => tool.category === 'design')).toHaveLength(8);
+    expect(availableTools.filter((tool) => tool.category === 'qr')).toHaveLength(5);
+    expect(availableTools.filter((tool) => tool.category === 'media')).toHaveLength(5);
+    expect(availableTools.filter((tool) => tool.category === 'security')).toHaveLength(5);
+    expect(availableTools.filter((tool) => tool.category === 'productivity')).toHaveLength(8);
+
+    // Verify Phase 9 duplicate SHA resolution: #33 Hash Generator preserved, #95 is distinct File Type & Signature Inspector
+    const hashGenerator = getToolBySlug('hash-generator');
+    expect(hashGenerator?.number).toBe(33);
+    expect(hashGenerator?.status).toBe('available');
+
+    const signatureInspector = getToolBySlug('file-signature-inspector');
+    expect(signatureInspector?.number).toBe(95);
+    expect(signatureInspector?.category).toBe('security');
+    expect(signatureInspector?.status).toBe('available');
+
+    // Legacy duplicate slug is not registered as a duplicate entry (handled via canonical route redirect)
+    expect(getToolBySlug('sha-hash-generator')).toBeUndefined();
+  });
+
+  it('searches accurately by name, keyword, category, and description', () => {
+    const pdfResults = searchTools('PDF Merger');
+    expect(pdfResults[0]?.slug).toBe('pdf-merger');
+
+    const keywordResults = searchTools('cgst');
+    expect(keywordResults.some((t) => t.slug === 'gst-calculator')).toBe(true);
+
+    const categoryFiltered = searchTools('converter', { category: 'image' });
+    expect(categoryFiltered.every((t) => t.category === 'image')).toBe(true);
+    expect(categoryFiltered.some((t) => t.slug === 'image-converter')).toBe(true);
+
+    const noMatches = searchTools('nonexistent-xyz-999');
+    expect(noMatches).toHaveLength(0);
+  });
+
+  it('returns only live available popular tools and related tools from the same category', () => {
+    const popular = getPopularTools(12);
+    expect(popular.length).toBe(12);
+    expect(popular.every((tool) => tool.status === 'available')).toBe(true);
+
+    const merger = getToolBySlug('pdf-merger');
+    expect(merger).toBeDefined();
+    if (merger) {
+      const related = getRelatedTools(merger, 4);
+      expect(related).toHaveLength(4);
+      expect(related.every((item) => item.category === 'pdf' && item.id !== merger.id)).toBe(true);
+    }
+  });
+});

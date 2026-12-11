@@ -1,0 +1,16 @@
+# Toolora Development Roadmap
+
+Toolora is developed in 10 structured phases to ensure every released utility is genuinely functional, accessible, and tested.
+
+| Phase | Scope | Status |
+| :--- | :--- | :--- |
+| **Phase 1** | **Foundation:** Branding, design system, light/dark themes, homepage, header/footer, global search, 12 category pages, 106-tool registry, SEO, docs, and base tests. | **Completed** |
+| **Phase 2** | **Reusable Tool Engine:** Shared `FileUploader`, drag-and-drop, binary magic-byte validation, 8-state processing lifecycle, genuine progress bar, `OutputPanel` + JSZip downloads, `ObjectUrlManager`, `ToolWorkspace`, and Web Worker runner. | **Completed** |
+| **Phase 3** | **PDF Tools (12):** Merger, Splitter, Compressor, Rotator, Page Reorder, Extract Pages, Page Numbers, Watermark, Signer, PDF to Image, Protection/Unlocking, Viewer & Metadata (`pdf-lib`, `pdfjs-dist`, `jszip`). | **Next (Pending Approval)** |
+| **Phase 4** | **Image Tools (12):** Compressor, Resizer, Cropper, Converter, Rotator, Watermark, Filters, Color Extractor, Browser Background Removal, Metadata Viewer, Image ↔ Base64. | Planned |
+| **Phase 5** | **Developer Tools (15):** JSON/HTML/CSS/JS/XML/SQL Formatters, JSON Validator, Regex Tester, Base64, URL Codec, JWT Decoder, UUID, Hash, Timestamp, Markdown Editor. | Planned |
+| **Phase 6** | **Data & Spreadsheet Tools (8):** CSV Viewer, CSV Editor, CSV ↔ JSON, Excel to CSV, Duplicate Finder, Data Cleaner, Spreadsheet Analyzer (`papaparse`, `xlsx`). | Planned |
+| **Phase 7** | **Business (8), Calculators (10) & Text (10):** Invoices, Receipts, Quotations, Indian GST tools, P&L, EMI/Loan/Interest/Date calculators, Word/Char Counter, Diff, Text utilities. | Planned |
+| **Phase 8** | **Design (8), QR & Barcode (5) & Productivity (8):** Color/CSS generators, WCAG Contrast, QR/Wi-Fi/vCard/Barcode tools, Unit Converter, Manual Currency Calculator, Timers, World Clock, Daily Planner. | Planned |
+| **Phase 9** | **Media (5) & Security (5):** Audio/Video browser API tools with codec disclosures, Web Crypto Password, SHA Hash, File Checksum, Secure Random, Text Encoding. | Planned |
+| **Phase 10** | **Final QA, Security, Performance & Launch:** Full Playwright E2E coverage, accessibility audit, Core Web Vitals optimization, and Cloudflare Pages production verification. | Planned |

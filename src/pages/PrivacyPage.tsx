@@ -1,0 +1,95 @@
+import { SeoHead } from '../components/seo/SeoHead';
+import { Breadcrumbs } from '../components/ui/Breadcrumbs';
+
+export function PrivacyPage() {
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
+      <SeoHead
+        title="Privacy Policy | Toolora"
+        description="Read Toolora's privacy-first commitments: local browser processing, zero mandatory accounts, and transparent localStorage usage."
+        canonicalPath="/privacy"
+      />
+
+      <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Privacy Policy' }]} />
+
+      <h1 className="font-display text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl dark:text-white">
+        Privacy Policy
+      </h1>
+      <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+        Effective Date: Phase 1 Release · Last Updated 2026
+      </p>
+
+      <div className="mt-8 space-y-8 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+        <section>
+          <h2 className="font-display text-xl font-bold text-slate-950 dark:text-white">
+            1. Browser-First Local Processing
+          </h2>
+          <p className="mt-2">
+            Toolora is designed from the ground up to run file processing, formatting, conversions,
+            calculations, and cryptographic hashing locally inside your web browser. By default,
+            documents, images, spreadsheets, passwords, and text inputs stay on your device and are
+            never uploaded to Toolora servers.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="font-display text-xl font-bold text-slate-950 dark:text-white">
+            2. No Mandatory Accounts or Personal Profiling
+          </h2>
+          <p className="mt-2">
+            You can browse and use Toolora without creating an account, providing an email address,
+            or submitting payment details. We do not sell personal data.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="font-display text-xl font-bold text-slate-950 dark:text-white">
+            3. Local Browser Storage (localStorage)
+          </h2>
+          <p className="mt-2">
+            Toolora uses your browser&apos;s built-in <code className="font-mono text-xs">localStorage</code>{' '}
+            strictly for two optional convenience features:
+          </p>
+          <ul className="mt-2 list-disc space-y-1.5 pl-5">
+            <li>
+              <strong className="font-semibold text-slate-900 dark:text-slate-100">
+                Theme preference (<code className="font-mono text-xs">toolora_theme</code>):
+              </strong>{' '}
+              Remembers whether you selected Light, Dark, or System appearance.
+            </li>
+            <li>
+              <strong className="font-semibold text-slate-900 dark:text-slate-100">
+                Recently viewed tools (<code className="font-mono text-xs">toolora_recent_tools</code>):
+              </strong>{' '}
+              Stores up to 8 tool identifiers locally so you can return to frequent utilities
+              quickly. You can clear this list anytime from the homepage or your browser settings.
+            </li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 className="font-display text-xl font-bold text-slate-950 dark:text-white">
+            4. Disclosure of Any Future External Processing or Advertising
+          </h2>
+          <p className="mt-2">
+            If any future feature ever requires external processing, Toolora will explicitly label
+            that requirement before you submit any input. Optional privacy-respecting advertising may
+            be introduced in the future to support free hosting costs, and this policy will be
+            updated transparently before any such change occurs.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="font-display text-xl font-bold text-slate-950 dark:text-white">
+            5. Security Practices
+          </h2>
+          <p className="mt-2">
+            Security tools rely on the standard browser Web Crypto API rather than weak pseudo-random
+            generators. Generated object URLs are revoked after downloads complete, and untrusted
+            inputs are sanitized before display.
+          </p>
+        </section>
+      </div>
+    </div>
+  );
+}

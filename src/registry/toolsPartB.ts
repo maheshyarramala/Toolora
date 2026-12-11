@@ -1,0 +1,1443 @@
+import { lazy } from 'react';
+import type { ToolDefinition } from '../types/tool';
+
+const ACTIVE_TEXT_PRIVACY_NOTE =
+  'Runs 100% locally in your browser. Your text is processed strictly in memory and never transmitted to any external server.';
+
+const ACTIVE_DESIGN_PRIVACY_NOTE =
+  'Runs 100% locally in your browser. Your color tokens, palettes, and CSS styles stay strictly in your current browser session.';
+
+const ACTIVE_QR_PRIVACY_NOTE =
+  'Runs 100% locally in your browser. QR codes, Wi-Fi credentials, vCards, barcodes, and scanned images/camera frames never leave your device.';
+
+const ACTIVE_PRODUCTIVITY_PRIVACY_NOTE =
+  'Runs 100% locally in your browser. All calculations, timers, clocks, and schedules execute directly on your device with zero server uploads.';
+
+const ACTIVE_MEDIA_PRIVACY_NOTE =
+  'Runs 100% locally in your browser using Web Audio, Canvas, MediaRecorder, and a local GIF89a Web Worker. Audio and video files never leave your device.';
+
+const ACTIVE_SECURITY_PRIVACY_NOTE =
+  'Runs 100% locally in your browser using native Web Crypto APIs and local header inspection. Passwords, keys, checksums, and files are never stored or transmitted.';
+
+const WordCounterTool = lazy(() => import('../tools/text/WordCounterTool'));
+const CharacterCounterTool = lazy(() => import('../tools/text/CharacterCounterTool'));
+const CaseConverterTool = lazy(() => import('../tools/text/CaseConverterTool'));
+const RemoveDuplicateLinesTool = lazy(() => import('../tools/text/RemoveDuplicateLinesTool'));
+const TextSorterTool = lazy(() => import('../tools/text/TextSorterTool'));
+const FindReplaceTool = lazy(() => import('../tools/text/FindReplaceTool'));
+const WhitespaceCleanerTool = lazy(() => import('../tools/text/WhitespaceCleanerTool'));
+const LineCounterTool = lazy(() => import('../tools/text/LineCounterTool'));
+const LoremIpsumGeneratorTool = lazy(() => import('../tools/text/LoremIpsumGeneratorTool'));
+const TextReverserTool = lazy(() => import('../tools/text/TextReverserTool'));
+
+// Phase 8 — Design Tools (#76–#83)
+const ColorPickerTool = lazy(() => import('../tools/design/ColorPickerTool'));
+const ColorPaletteGeneratorTool = lazy(() => import('../tools/design/ColorPaletteGeneratorTool'));
+const GradientGeneratorTool = lazy(() => import('../tools/design/GradientGeneratorTool'));
+const CssShadowGeneratorTool = lazy(() => import('../tools/design/CssShadowGeneratorTool'));
+const BorderRadiusGeneratorTool = lazy(() => import('../tools/design/BorderRadiusGeneratorTool'));
+const CssButtonGeneratorTool = lazy(() => import('../tools/design/CssButtonGeneratorTool'));
+const ContrastCheckerTool = lazy(() => import('../tools/design/ContrastCheckerTool'));
+const ColorConverterTool = lazy(() => import('../tools/design/ColorConverterTool'));
+
+// Phase 8 — QR & Barcode Tools (#84–#88)
+const QrCodeGeneratorTool = lazy(() => import('../tools/qr/QrCodeGeneratorTool'));
+const QrCodeScannerTool = lazy(() => import('../tools/qr/QrCodeScannerTool'));
+const WifiQrGeneratorTool = lazy(() => import('../tools/qr/WifiQrGeneratorTool'));
+const VCardQrGeneratorTool = lazy(() => import('../tools/qr/VCardQrGeneratorTool'));
+const BarcodeGeneratorTool = lazy(() => import('../tools/qr/BarcodeGeneratorTool'));
+
+// Phase 8 — Productivity Tools (#99–#106)
+const UnitConverterTool = lazy(() => import('../tools/productivity/UnitConverterTool'));
+const CurrencyCalculatorTool = lazy(() => import('../tools/productivity/CurrencyCalculatorTool'));
+const StopwatchTool = lazy(() => import('../tools/productivity/StopwatchTool'));
+const CountdownTimerTool = lazy(() => import('../tools/productivity/CountdownTimerTool'));
+const DateCalculatorTool = lazy(() => import('../tools/productivity/DateCalculatorTool'));
+const CalendarGeneratorTool = lazy(() => import('../tools/productivity/CalendarGeneratorTool'));
+const WorldClockTool = lazy(() => import('../tools/productivity/WorldClockTool'));
+const DailyPlannerTool = lazy(() => import('../tools/productivity/DailyPlannerTool'));
+
+// Phase 9 — Media Tools (#89–#93)
+const AudioConverterTool = lazy(() => import('../tools/media/AudioConverterTool'));
+const AudioTrimmerTool = lazy(() => import('../tools/media/AudioTrimmerTool'));
+const VideoTrimmerTool = lazy(() => import('../tools/media/VideoTrimmerTool'));
+const VideoToGifTool = lazy(() => import('../tools/media/VideoToGifTool'));
+const VideoCompressorTool = lazy(() => import('../tools/media/VideoCompressorTool'));
+
+// Phase 9 — Security Tools (#94–#98)
+const PasswordGeneratorTool = lazy(() => import('../tools/security/PasswordGeneratorTool'));
+const FileSignatureInspectorTool = lazy(() => import('../tools/security/FileSignatureInspectorTool'));
+const FileChecksumCalculatorTool = lazy(() => import('../tools/security/FileChecksumCalculatorTool'));
+const SecureRandomGeneratorTool = lazy(() => import('../tools/security/SecureRandomGeneratorTool'));
+const TextEncodingDecodingTool = lazy(() => import('../tools/security/TextEncodingDecodingTool'));
+
+export const TOOLS_PART_B: ToolDefinition[] = [
+  // =========================================================================
+  // CATEGORY 7: TEXT TOOLS (10) — Phase 7 (Available)
+  // =========================================================================
+  {
+    id: 'word-counter',
+    number: 66,
+    name: 'Word Counter',
+    slug: 'word-counter',
+    category: 'text',
+    shortDescription: 'Count words, characters, sentences, paragraphs, and reading/speaking times live.',
+    description:
+      'Analyze any passage of text instantaneously for word count, grapheme-safe character counts (with and without spaces), sentences, paragraphs, and estimated reading (~200 wpm) and speaking (~130 wpm) times.',
+    keywords: ['word counter', 'word count', 'reading time', 'essay counter'],
+    iconName: 'Type',
+    status: 'available',
+    phase: 7,
+    popular: true,
+    processingMode: 'browser-local',
+    component: WordCounterTool,
+    seo: {
+      title: 'Word Counter — Words, Sentences & Reading Time Free | Toolora',
+      description: 'Count words, characters, sentences, paragraphs, and reading time privately in your browser.',
+    },
+    instructions: [
+      'Type, paste, or import a .txt file into the editor.',
+      'Review live word, character, sentence, paragraph, and reading/speaking time metrics.',
+    ],
+    faqs: [
+      {
+        question: 'How is reading time estimated?',
+        answer: 'Reading time uses ~200 words per minute and speaking time uses ~130 words per minute.',
+      },
+    ],
+    privacyNote: ACTIVE_TEXT_PRIVACY_NOTE,
+  },
+  {
+    id: 'character-counter',
+    number: 67,
+    name: 'Character Counter',
+    slug: 'character-counter',
+    category: 'text',
+    shortDescription: 'Count Unicode graphemes, UTF-8 bytes, and custom or preset character limits.',
+    description:
+      'Measure exact Unicode grapheme character counts (with and without spaces), UTF-8 byte lengths, UTF-16 code units, and custom character limit deltas with optional preset buttons.',
+    keywords: ['character counter', 'char count', 'utf8 bytes', 'letter counter', 'meta length'],
+    iconName: 'AlignLeft',
+    status: 'available',
+    phase: 7,
+    processingMode: 'browser-local',
+    component: CharacterCounterTool,
+    seo: {
+      title: 'Character Counter — Unicode Graphemes & UTF-8 Bytes | Toolora',
+      description: 'Count characters accurately with Unicode grapheme support, UTF-8 byte counts, and custom limits.',
+    },
+    instructions: [
+      'Enter or paste text into the editor.',
+      'Optionally enter a custom character limit or click a preset.',
+      'Inspect grapheme count, without-spaces count, UTF-8 bytes, and remaining characters.',
+    ],
+    faqs: [
+      {
+        question: 'Are emoji and accented characters counted accurately?',
+        answer: 'Yes. Grapheme segmentation counts multi-codepoint emoji and combining marks as single visible characters while separately showing exact UTF-8 byte length.',
+      },
+    ],
+    privacyNote: ACTIVE_TEXT_PRIVACY_NOTE,
+  },
+  {
+    id: 'case-converter',
+    number: 68,
+    name: 'Case Converter',
+    slug: 'case-converter',
+    category: 'text',
+    shortDescription: 'Convert text between UPPER, lower, Title, Sentence, camelCase, PascalCase, snake_case, kebab-case, and Toggle.',
+    description:
+      'Transform prose, headings, or code identifiers across 9 text casing modes cleanly in your browser with instant copy and .txt export.',
+    keywords: ['case converter', 'uppercase', 'title case', 'camelcase', 'snake case', 'kebab case'],
+    iconName: 'CaseSensitive',
+    status: 'available',
+    phase: 7,
+    processingMode: 'browser-local',
+    component: CaseConverterTool,
+    seo: {
+      title: 'Case Converter — Title, Upper, Lower & Code Cases | Toolora',
+      description: 'Convert text between sentence case, title case, uppercase, camelCase, PascalCase, snake_case, and kebab-case.',
+    },
+    instructions: [
+      'Paste or import your source text.',
+      'Click any of the 9 case transformation modes.',
+      'Copy or download the converted result.',
+    ],
+    faqs: [
+      {
+        question: 'Does it preserve line breaks for code identifiers?',
+        answer: 'Yes. camelCase, PascalCase, snake_case, and kebab-case transform each line independently so multi-line identifier lists stay aligned.',
+      },
+    ],
+    privacyNote: ACTIVE_TEXT_PRIVACY_NOTE,
+  },
+  {
+    id: 'remove-duplicate-lines',
+    number: 69,
+    name: 'Remove Duplicate Lines',
+    slug: 'remove-duplicate-lines',
+    category: 'text',
+    shortDescription: 'Deduplicate multi-line lists while preserving original order and showing removed counts.',
+    description:
+      'Strip duplicate lines from lists, emails, or logs while keeping original order intact. Supports case sensitivity, whitespace trimming, and keeping first or last occurrences.',
+    keywords: ['remove duplicate lines', 'deduplicate list', 'unique lines', 'dedup text'],
+    iconName: 'ListFilter',
+    status: 'available',
+    phase: 7,
+    processingMode: 'browser-local',
+    component: RemoveDuplicateLinesTool,
+    seo: {
+      title: 'Remove Duplicate Lines — Order-Preserving List Deduplicator | Toolora',
+      description: 'Remove duplicate lines from text lists with case sensitivity, whitespace trim, and exact removed counts.',
+    },
+    instructions: [
+      'Paste or import one item per line.',
+      'Configure case sensitivity, whitespace trimming, and Keep First vs. Keep Last.',
+      'Review original, unique, and removed counts, then copy or download.',
+    ],
+    faqs: [
+      {
+        question: 'Does it preserve the original line order?',
+        answer: 'Yes. Unique lines remain in their exact original sequence.',
+      },
+    ],
+    privacyNote: ACTIVE_TEXT_PRIVACY_NOTE,
+  },
+  {
+    id: 'text-sorter',
+    number: 70,
+    name: 'Text Sorter',
+    slug: 'text-sorter',
+    category: 'text',
+    shortDescription: 'Sort lines alphabetically, numerically, naturally, or in reverse order.',
+    description:
+      'Order multi-line lists A–Z, Z–A, numerically, naturally (Item 2 before Item 10), or in reverse with optional case sensitivity, deduplication, and blank-line preservation.',
+    keywords: ['text sorter', 'sort lines', 'alphabetize list', 'natural sort', 'numeric sort'],
+    iconName: 'ArrowDownAZ',
+    status: 'available',
+    phase: 7,
+    processingMode: 'browser-local',
+    component: TextSorterTool,
+    seo: {
+      title: 'Text Sorter — Alphabetical, Natural & Numeric Line Sorter | Toolora',
+      description: 'Sort text lines naturally, alphabetically, numerically, or in reverse locally in your browser.',
+    },
+    instructions: [
+      'Paste your lines into the input area.',
+      'Choose natural, alphabetical, numeric, or reverse sorting plus case/dedup options.',
+      'Copy or download the sorted list.',
+    ],
+    faqs: [
+      {
+        question: 'What is natural sorting?',
+        answer: 'Natural sorting compares embedded numbers by numeric value so "Item 2" appears before "Item 10".',
+      },
+    ],
+    privacyNote: ACTIVE_TEXT_PRIVACY_NOTE,
+  },
+  {
+    id: 'find-replace',
+    number: 71,
+    name: 'Find & Replace Text',
+    slug: 'find-replace',
+    category: 'text',
+    shortDescription: 'Search and replace across text with match highlighting, preview, and safe regex mode.',
+    description:
+      'Bulk search and replace plain text or safe regular expressions with case-sensitive and whole-word toggles, live match counts, highlighted matches, and replacement preview before applying.',
+    keywords: ['find and replace', 'find replace text', 'bulk replace', 'regex replace'],
+    iconName: 'Replace',
+    status: 'available',
+    phase: 7,
+    processingMode: 'browser-local',
+    component: FindReplaceTool,
+    seo: {
+      title: 'Find & Replace Text — Highlight Matches & Safe Regex | Toolora',
+      description: 'Search and replace words or safe regex patterns with live match highlighting and preview before applying.',
+    },
+    instructions: [
+      'Paste or import your source text.',
+      'Enter Find and Replace values and toggle Case-sensitive, Whole word, or Safe Regex.',
+      'Inspect highlighted matches and preview output, then click Apply Replace All.',
+    ],
+    faqs: [
+      {
+        question: 'How does safe regex mode prevent browser freezes?',
+        answer: 'Patterns with nested quantifiers, excessive lengths, or runaway execution times are cleanly rejected with an informative message.',
+      },
+    ],
+    privacyNote: ACTIVE_TEXT_PRIVACY_NOTE,
+  },
+  {
+    id: 'whitespace-cleaner',
+    number: 72,
+    name: 'Whitespace Cleaner',
+    slug: 'whitespace-cleaner',
+    category: 'text',
+    shortDescription: 'Strip leading/trailing spaces, collapse repeated spaces, compress blank lines, and normalize tabs/EOLs.',
+    description:
+      'Clean up messy copied text from PDFs, emails, or code with fine-grained controls for leading/trailing line spaces, repeated spaces, extra blank lines, tabs, and LF/CRLF line endings.',
+    keywords: ['whitespace cleaner', 'remove extra spaces', 'trim lines', 'normalize line endings'],
+    iconName: 'RemoveFormatting',
+    status: 'available',
+    phase: 7,
+    processingMode: 'browser-local',
+    component: WhitespaceCleanerTool,
+    seo: {
+      title: 'Whitespace Cleaner — Strip Extra Spaces, Tabs & Blank Lines | Toolora',
+      description: 'Clean redundant spaces, tabs, blank lines, and line endings locally in your browser.',
+    },
+    instructions: [
+      'Paste messy text into the input editor.',
+      'Toggle leading/trailing trim, space collapse, blank line compaction, tab handling, and LF/CRLF endings.',
+      'Copy or download the cleaned text.',
+    ],
+    faqs: [
+      {
+        question: 'Can I normalize Windows CRLF line endings to Unix LF?',
+        answer: 'Yes. Choose Unix/macOS (LF), Windows (CRLF), or Preserve original line endings.',
+      },
+    ],
+    privacyNote: ACTIVE_TEXT_PRIVACY_NOTE,
+  },
+  {
+    id: 'line-counter',
+    number: 73,
+    name: 'Line Counter',
+    slug: 'line-counter',
+    category: 'text',
+    shortDescription: 'Count total lines, non-empty lines, blank lines, and longest/shortest/average line length.',
+    description:
+      'Inspect multi-line documents, logs, and lists instantaneously to measure total line count, non-empty lines, blank lines, longest line length, shortest non-empty line, and average line length.',
+    keywords: ['line counter', 'count lines', 'non empty lines', 'blank lines'],
+    iconName: 'Hash',
+    status: 'available',
+    phase: 7,
+    processingMode: 'browser-local',
+    component: LineCounterTool,
+    seo: {
+      title: 'Line Counter — Count Total, Non-Empty & Blank Lines | Toolora',
+      description: 'Count total lines, non-empty lines, blank lines, and longest/shortest line statistics locally.',
+    },
+    instructions: [
+      'Paste or import multi-line text.',
+      'View live total, non-empty, blank, longest, shortest, and average line metrics.',
+    ],
+    faqs: [
+      {
+        question: 'Are lines containing only spaces counted as blank?',
+        answer: 'Yes. Whitespace-only lines are classified as blank lines so your non-empty count reflects meaningful content.',
+      },
+    ],
+    privacyNote: ACTIVE_TEXT_PRIVACY_NOTE,
+  },
+  {
+    id: 'lorem-ipsum-generator',
+    number: 74,
+    name: 'Lorem Ipsum Generator',
+    slug: 'lorem-ipsum-generator',
+    category: 'text',
+    shortDescription: 'Generate classic Lorem Ipsum or neutral English placeholder paragraphs, sentences, or words.',
+    description:
+      'Create configurable placeholder copy by exact paragraph, sentence, or word count in either classic Latin Lorem Ipsum or clean neutral English layout copy.',
+    keywords: ['lorem ipsum generator', 'placeholder text', 'dummy copy', 'mockup text'],
+    iconName: 'TextQuote',
+    status: 'available',
+    phase: 7,
+    processingMode: 'browser-local',
+    component: LoremIpsumGeneratorTool,
+    seo: {
+      title: 'Lorem Ipsum Generator — Classic & Neutral Placeholder Copy | Toolora',
+      description: 'Generate configurable Lorem Ipsum or neutral English placeholder paragraphs, sentences, and words.',
+    },
+    instructions: [
+      'Choose Paragraphs, Sentences, or Words and enter your desired count.',
+      'Pick Classic Lorem Ipsum or Neutral English placeholder copy.',
+      'Copy or download the generated text.',
+    ],
+    faqs: [
+      {
+        question: 'When should I use Neutral English instead of classic Lorem Ipsum?',
+        answer: 'Neutral English copy helps stakeholders evaluate real English word lengths and readability without distracting Latin words.',
+      },
+    ],
+    privacyNote: ACTIVE_TEXT_PRIVACY_NOTE,
+  },
+  {
+    id: 'text-reverser',
+    number: 75,
+    name: 'Text Reverser',
+    slug: 'text-reverser',
+    category: 'text',
+    shortDescription: 'Reverse text, word order, line order, or each word safely with Unicode grapheme support.',
+    description:
+      'Reverse entire text strings, flip word order, reverse line order, or reverse characters within each word using Unicode grapheme segmentation so emoji and accented glyphs never corrupt.',
+    keywords: ['text reverser', 'reverse string', 'reverse words', 'reverse lines', 'unicode safe'],
+    iconName: 'ArrowLeftRight',
+    status: 'available',
+    phase: 7,
+    processingMode: 'browser-local',
+    component: TextReverserTool,
+    seo: {
+      title: 'Text Reverser — Unicode Grapheme-Safe String & Word Reverser | Toolora',
+      description: 'Reverse full text, word order, lines, or characters per word safely without breaking Unicode emoji.',
+    },
+    instructions: [
+      'Paste text into the input box.',
+      'Choose Reverse Entire Text, Reverse Word Order, Reverse Line Order, or Reverse Each Word.',
+      'Copy or download the reversed output.',
+    ],
+    faqs: [
+      {
+        question: 'Why does naive string reversal break emoji?',
+        answer: 'Many emoji and ZWJ sequences consist of multiple UTF-16 code units. Toolora uses Intl.Segmenter grapheme clusters so every symbol stays intact when reversed.',
+      },
+    ],
+    privacyNote: ACTIVE_TEXT_PRIVACY_NOTE,
+  },
+
+  // =========================================================================
+  // CATEGORY 8: DESIGN TOOLS (8) — Phase 8 (Available)
+  // =========================================================================
+  {
+    id: 'color-picker',
+    number: 76,
+    name: 'Color Picker',
+    slug: 'color-picker',
+    category: 'design',
+    shortDescription: 'Pick colors interactively and copy HEX, RGB, HSL, and CSS values.',
+    description:
+      'Explore hue, saturation, and lightness visually, sample colors, inspect tints and shades, and copy CSS-ready color tokens.',
+    keywords: ['color picker', 'hex color', 'rgb picker', 'hsl color'],
+    iconName: 'Pipette',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: ColorPickerTool,
+    seo: {
+      title: 'Color Picker — HEX, RGB & HSL Values Free | Toolora',
+      description: 'Pick colors visually and copy HEX, RGB, HSL, and shade ramps in one click.',
+    },
+    instructions: [
+      'Select a color visually or paste an existing color code.',
+      'Inspect generated tints, shades, and format conversions.',
+      'Copy any color value or export the ramp as SVG/PNG.',
+    ],
+    faqs: [
+      {
+        question: 'Does it support alpha transparency?',
+        answer: 'Yes. RGBA, HSLA, and 8-digit HEX formats are supported.',
+      },
+    ],
+    privacyNote: ACTIVE_DESIGN_PRIVACY_NOTE,
+  },
+  {
+    id: 'color-palette-generator',
+    number: 77,
+    name: 'Color Palette Generator',
+    slug: 'color-palette-generator',
+    category: 'design',
+    shortDescription: 'Build harmonious complementary, analogous, and triadic color palettes.',
+    description:
+      'Generate balanced UI palettes from a base brand color using color theory rules, lock favorite swatches, and export CSS variables or JSON.',
+    keywords: ['color palette', 'color scheme', 'brand colors', 'ui palette'],
+    iconName: 'SwatchBook',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: ColorPaletteGeneratorTool,
+    seo: {
+      title: 'Color Palette Generator — Harmonious UI Schemes | Toolora',
+      description: 'Generate harmonious color palettes from any seed color and export CSS variables.',
+    },
+    instructions: [
+      'Pick a base color or shuffle a fresh palette.',
+      'Switch between complementary, analogous, triadic, or monochrome harmonies.',
+      'Export swatches as CSS custom properties, JSON, SVG, or PNG.',
+    ],
+    faqs: [
+      {
+        question: 'Can I lock specific swatches while regenerating the rest?',
+        answer: 'Yes. Each swatch has a lock toggle so you can iterate cleanly.',
+      },
+    ],
+    privacyNote: ACTIVE_DESIGN_PRIVACY_NOTE,
+  },
+  {
+    id: 'gradient-generator',
+    number: 78,
+    name: 'Gradient Generator',
+    slug: 'gradient-generator',
+    category: 'design',
+    shortDescription: 'Design linear and radial CSS gradients with multi-stop controls.',
+    description:
+      'Visually configure color stops, angle, and linear/radial/conic gradient types with instant live preview and copyable CSS code.',
+    keywords: ['css gradient', 'gradient generator', 'linear gradient', 'background gradient'],
+    iconName: 'Blend',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: GradientGeneratorTool,
+    seo: {
+      title: 'CSS Gradient Generator — Linear & Radial Gradients | Toolora',
+      description: 'Design multi-stop CSS linear and radial gradients visually and copy clean CSS.',
+    },
+    instructions: [
+      'Add or adjust color stops and angle.',
+      'Preview the gradient at full scale.',
+      'Copy the generated CSS `background` declaration or export PNG/SVG.',
+    ],
+    faqs: [
+      {
+        question: 'Can I add more than two color stops?',
+        answer: 'Yes. Multi-stop gradients with adjustable stop positions (up to 8 stops) are supported.',
+      },
+    ],
+    privacyNote: ACTIVE_DESIGN_PRIVACY_NOTE,
+  },
+  {
+    id: 'css-shadow-generator',
+    number: 79,
+    name: 'CSS Shadow Generator',
+    slug: 'css-shadow-generator',
+    category: 'design',
+    shortDescription: 'Craft layered box-shadow values visually and copy clean CSS.',
+    description:
+      'Adjust horizontal offset, vertical offset, blur, spread, opacity, and inset options to build soft modern elevation shadows.',
+    keywords: ['box shadow generator', 'css shadow', 'elevation shadow'],
+    iconName: 'Layers',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: CssShadowGeneratorTool,
+    seo: {
+      title: 'CSS Box Shadow Generator Online Free | Toolora',
+      description: 'Visually design single or layered CSS box shadows and copy production CSS.',
+    },
+    instructions: [
+      'Tune offset, blur, spread, and shadow color sliders.',
+      'Stack multiple layers if desired.',
+      'Copy the generated `box-shadow` CSS rule.',
+    ],
+    faqs: [
+      {
+        question: 'Can I preview shadows on both light and dark surfaces?',
+        answer: 'Yes. Preview canvas background is adjustable so you can check contrast in light and dark themes.',
+      },
+    ],
+    privacyNote: ACTIVE_DESIGN_PRIVACY_NOTE,
+  },
+  {
+    id: 'border-radius-generator',
+    number: 80,
+    name: 'Border Radius Generator',
+    slug: 'border-radius-generator',
+    category: 'design',
+    shortDescription: 'Adjust per-corner CSS border-radius values with instant visual feedback.',
+    description:
+      'Configure uniform or independent corner radii in pixels or percentages and copy concise shorthand CSS `border-radius` code.',
+    keywords: ['border radius', 'rounded corners css', 'corner radius generator'],
+    iconName: 'Square',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: BorderRadiusGeneratorTool,
+    seo: {
+      title: 'CSS Border Radius Generator Online Free | Toolora',
+      description: 'Visually configure per-corner CSS border-radius rules and copy clean shorthand code.',
+    },
+    instructions: [
+      'Drag sliders for all corners together or individually.',
+      'Switch between px and % units or enable 8-value elliptical organic mode.',
+      'Copy the resulting CSS.',
+    ],
+    faqs: [
+      {
+        question: 'Does it simplify identical corners into clean shorthand?',
+        answer: 'Yes. When all four corners match, it outputs concise single-value shorthand.',
+      },
+    ],
+    privacyNote: ACTIVE_DESIGN_PRIVACY_NOTE,
+  },
+  {
+    id: 'css-button-generator',
+    number: 81,
+    name: 'CSS Button Generator',
+    slug: 'css-button-generator',
+    category: 'design',
+    shortDescription: 'Style accessible buttons with hover states and export clean CSS.',
+    description:
+      'Configure button padding, typography, borders, radius, colors, and hover states visually, then copy semantic HTML and CSS.',
+    keywords: ['css button generator', 'button maker', 'ui button css'],
+    iconName: 'MousePointerClick',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: CssButtonGeneratorTool,
+    seo: {
+      title: 'CSS Button Generator — Accessible Button Styles | Toolora',
+      description: 'Customize button styles, hover states, and focus rings visually and copy clean CSS.',
+    },
+    instructions: [
+      'Customize button text, colors, padding, and border radius.',
+      'Test hover and focus states in the live preview.',
+      'Copy the HTML and CSS snippet.',
+    ],
+    faqs: [
+      {
+        question: 'Does the generated button include focus-visible styles?',
+        answer: 'Yes. Keyboard focus outlines are included by default for accessibility.',
+      },
+    ],
+    privacyNote: ACTIVE_DESIGN_PRIVACY_NOTE,
+  },
+  {
+    id: 'contrast-checker',
+    number: 82,
+    name: 'Contrast Checker',
+    slug: 'contrast-checker',
+    category: 'design',
+    shortDescription: 'Test foreground and background color contrast against WCAG AA and AAA.',
+    description:
+      'Verify exact WCAG 2.1 luminance contrast ratios for normal text, large text, and UI components so every interface stays readable.',
+    keywords: ['contrast checker', 'wcag contrast', 'accessibility color', 'a11y'],
+    iconName: 'Contrast',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: ContrastCheckerTool,
+    seo: {
+      title: 'WCAG Color Contrast Checker Online Free | Toolora',
+      description: 'Check text and background color contrast ratios against WCAG AA and AAA accessibility standards.',
+    },
+    instructions: [
+      'Enter foreground text color and background surface color.',
+      'Review the exact contrast ratio and AA/AAA pass status.',
+      'Adjust lightness or use Suggest Accessible Color until your target standard passes.',
+    ],
+    faqs: [
+      {
+        question: 'What ratio is required for WCAG AA normal text?',
+        answer: 'At least 4.5:1 for normal body text and 3.0:1 for large text (18pt or 14pt bold).',
+      },
+    ],
+    privacyNote: ACTIVE_DESIGN_PRIVACY_NOTE,
+  },
+  {
+    id: 'color-converter',
+    number: 83,
+    name: 'HEX / RGB / HSL Converter',
+    slug: 'color-converter',
+    category: 'design',
+    shortDescription: 'Convert color codes accurately between HEX, RGB, HSL, and HSV.',
+    description:
+      'Enter any valid HEX, RGB, or HSL color string to see instant synchronized conversions across all web color formats.',
+    keywords: ['hex to rgb', 'rgb to hsl', 'color converter', 'css color format'],
+    iconName: 'ArrowLeftRight',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: ColorConverterTool,
+    seo: {
+      title: 'HEX, RGB & HSL Color Converter Online Free | Toolora',
+      description: 'Convert colors accurately between HEX, RGB, HSL, and HSV formats in your browser.',
+    },
+    instructions: [
+      'Paste or type any HEX, RGB, or HSL value.',
+      'Review the live swatch and synchronized format conversions.',
+      'Copy any format with one click.',
+    ],
+    faqs: [
+      {
+        question: 'Does it accept 3-digit shorthand HEX like #36f?',
+        answer: 'Yes. Both 3-digit and 6-digit (plus 4-digit and 8-digit alpha) HEX strings are expanded and converted cleanly.',
+      },
+    ],
+    privacyNote: ACTIVE_DESIGN_PRIVACY_NOTE,
+  },
+
+  // =========================================================================
+  // CATEGORY 9: QR AND BARCODE TOOLS (5) — Phase 8 (Available)
+  // =========================================================================
+  {
+    id: 'qr-code-generator',
+    number: 84,
+    name: 'QR Code Generator',
+    slug: 'qr-code-generator',
+    category: 'qr',
+    shortDescription: 'Create crisp SVG and PNG QR codes for URLs and plain text.',
+    description:
+      'Generate static, non-expiring QR codes locally with configurable size, quiet zone margin, colors, and error correction levels (L, M, Q, H).',
+    keywords: ['qr code generator', 'create qr code', 'svg qr', 'free qr'],
+    iconName: 'QrCode',
+    status: 'available',
+    phase: 8,
+    popular: true,
+    processingMode: 'browser-local',
+    component: QrCodeGeneratorTool,
+    seo: {
+      title: 'QR Code Generator — Free Static PNG & SVG QR Codes | Toolora',
+      description: 'Generate non-expiring PNG and SVG QR codes locally in your browser with no tracking redirects.',
+    },
+    instructions: [
+      'Enter a URL, text message, email, phone, or SMS payload.',
+      'Customize error correction level, size, and foreground/background colors.',
+      'Download as high-resolution PNG or vector SVG.',
+    ],
+    faqs: [
+      {
+        question: 'Do Toolora QR codes expire or include tracking links?',
+        answer: 'Never. Generated QR codes encode your exact destination directly and work forever without any intermediary server.',
+      },
+    ],
+    privacyNote: ACTIVE_QR_PRIVACY_NOTE,
+  },
+  {
+    id: 'qr-code-scanner',
+    number: 85,
+    name: 'QR Code Scanner',
+    slug: 'qr-code-scanner',
+    category: 'qr',
+    shortDescription: 'Decode QR codes from uploaded images or your device camera locally.',
+    description:
+      'Scan QR codes from saved screenshots/photos or live webcam feed directly in your browser without sending camera frames to any server.',
+    keywords: ['qr scanner', 'read qr code', 'decode qr from image'],
+    iconName: 'ScanLine',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: QrCodeScannerTool,
+    seo: {
+      title: 'QR Code Scanner — Scan from Image or Camera Free | Toolora',
+      description: 'Decode QR codes from uploaded images or your camera privately inside your browser.',
+    },
+    instructions: [
+      'Upload an image containing a QR code or explicitly click Start Camera for local webcam scanning.',
+      'View the safely escaped decoded text or URL.',
+      'Copy the decoded payload or choose to open verified web links manually.',
+    ],
+    faqs: [
+      {
+        question: 'Will it automatically open scanned URLs?',
+        answer: 'No. Decoded URLs are shown as plain text first so you can inspect them safely before deciding whether to visit.',
+      },
+    ],
+    privacyNote: ACTIVE_QR_PRIVACY_NOTE,
+    limitationsNote:
+      'Live camera scanning requires HTTPS (or localhost) and explicit browser camera permission. Camera tracks stop automatically when a code is scanned, when you click Stop, or when you leave the page.',
+  },
+  {
+    id: 'wifi-qr-generator',
+    number: 86,
+    name: 'Wi-Fi QR Generator',
+    slug: 'wifi-qr-generator',
+    category: 'qr',
+    shortDescription: 'Generate scannable Wi-Fi login QR codes for guests and offices.',
+    description:
+      'Encode your network SSID, encryption type (WPA/WPA2, WEP, or Open), and password into a printable QR card locally—never transmitting Wi-Fi credentials.',
+    keywords: ['wifi qr code', 'share wifi qr', 'guest wifi card'],
+    iconName: 'Wifi',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: WifiQrGeneratorTool,
+    seo: {
+      title: 'Wi-Fi QR Code Generator — Private Local Creation | Toolora',
+      description: 'Create printable Wi-Fi access QR codes locally in your browser without sending passwords online.',
+    },
+    instructions: [
+      'Enter Wi-Fi network name (SSID), security type, and password.',
+      'Preview the scannable QR code.',
+      'Download as PNG or SVG or print your guest Wi-Fi card.',
+    ],
+    faqs: [
+      {
+        question: 'Is my Wi-Fi password sent to any server?',
+        answer: 'No. The QR code is rendered entirely on your device and never stored in browser localStorage.',
+      },
+    ],
+    privacyNote: ACTIVE_QR_PRIVACY_NOTE,
+  },
+  {
+    id: 'vcard-qr-generator',
+    number: 87,
+    name: 'vCard QR Generator',
+    slug: 'vcard-qr-generator',
+    category: 'qr',
+    shortDescription: 'Create scannable digital contact card QR codes for business cards.',
+    description:
+      'Package your name, organization, phone, email, website, and address into a standard vCard QR code that phones save directly to contacts.',
+    keywords: ['vcard qr', 'contact qr code', 'business card qr'],
+    iconName: 'Contact',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: VCardQrGeneratorTool,
+    seo: {
+      title: 'vCard QR Code Generator — Digital Contact QR Free | Toolora',
+      description: 'Generate standard vCard QR codes for business cards locally in your browser.',
+    },
+    instructions: [
+      'Enter the contact fields you want to share.',
+      'Generate the vCard QR code and test-scan it with your phone.',
+      'Download PNG or SVG for print or digital use.',
+    ],
+    faqs: [
+      {
+        question: 'Does it work on both iOS and Android cameras?',
+        answer: 'Yes. Standard vCard 3.0 formatting is natively recognized by modern iOS and Android camera apps.',
+      },
+    ],
+    privacyNote: ACTIVE_QR_PRIVACY_NOTE,
+  },
+  {
+    id: 'barcode-generator',
+    number: 88,
+    name: 'Barcode Generator',
+    slug: 'barcode-generator',
+    category: 'qr',
+    shortDescription: 'Generate Code 128, EAN-13, UPC, and Code 39 barcodes as SVG or PNG.',
+    description:
+      'Create standards-compliant linear barcodes with automatic check-digit validation, customizable labels, and sharp vector SVG or PNG export.',
+    keywords: ['barcode generator', 'code 128', 'ean 13', 'upc barcode'],
+    iconName: 'Barcode',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: BarcodeGeneratorTool,
+    seo: {
+      title: 'Barcode Generator — Code 128, EAN-13 & UPC Free | Toolora',
+      description: 'Generate crisp linear barcodes (Code 128, EAN-13, UPC, Code 39) as SVG or PNG locally.',
+    },
+    instructions: [
+      'Choose the barcode symbology (Code 128, EAN-13, EAN-8, UPC-A, Code 39, or ITF-14).',
+      'Enter valid data and adjust bar width/height.',
+      'Download as vector SVG or high-resolution PNG.',
+    ],
+    faqs: [
+      {
+        question: 'Does it validate EAN-13 and UPC check digits?',
+        answer: 'Yes. GS1 Mod-10 check digits are validated or automatically appended when you provide the base data digits.',
+      },
+    ],
+    privacyNote: ACTIVE_QR_PRIVACY_NOTE,
+    limitationsNote:
+      'Supports 6 linear barcode standards: Code 128, EAN-13, EAN-8, UPC-A, Code 39, and ITF-14.',
+  },
+
+  // =========================================================================
+  // CATEGORY 10: MEDIA TOOLS (5) — Phase 9 (Available)
+  // =========================================================================
+  {
+    id: 'audio-converter',
+    number: 89,
+    name: 'Audio Converter',
+    slug: 'audio-converter',
+    category: 'media',
+    shortDescription: 'Convert supported audio files to lossless WAV or browser-supported WebM/OGG/M4A locally.',
+    description:
+      'Decode browser-supported audio files locally via the Web Audio API, optionally resample or mix Mono/Stereo, and encode genuine 16/32-bit PCM WAV or browser-supported MediaRecorder formats with batch ZIP export.',
+    keywords: ['audio converter', 'convert audio', 'mp3 to wav', 'browser audio', 'wav converter'],
+    iconName: 'Music',
+    status: 'available',
+    phase: 9,
+    processingMode: 'browser-local',
+    component: AudioConverterTool,
+    seo: {
+      title: 'Audio Converter — Browser-Based WAV & Audio Conversion | Toolora',
+      description: 'Convert supported audio clips locally to PCM WAV or browser-encoded WebM/OGG/M4A using Web Audio APIs.',
+    },
+    instructions: [
+      'Drop one or more audio files supported by your browser (MP3, WAV, OGG, M4A, FLAC, WebM).',
+      'Choose target output format, sample rate, channels, and bitrate (for compressed formats).',
+      'Convert locally and download individual files or a batch ZIP archive.',
+    ],
+    faqs: [
+      {
+        question: 'Are all audio codecs supported in every browser?',
+        answer: 'Input decoding depends on codecs built into your browser. Lossless 16-bit and 32-bit PCM WAV export works universally offline; compressed WebM/OGG/M4A formats appear only when natively supported by your browser’s MediaRecorder.',
+      },
+    ],
+    privacyNote: ACTIVE_MEDIA_PRIVACY_NOTE,
+    limitationsNote:
+      'Toolora performs genuine decoding and re-encoding (never fake renaming). WAV encodes instantaneously offline; compressed MediaRecorder formats encode in real time. MP3 encoding is omitted because browsers lack a native MP3 encoder.',
+  },
+  {
+    id: 'audio-trimmer',
+    number: 90,
+    name: 'Audio Trimmer',
+    slug: 'audio-trimmer',
+    category: 'media',
+    shortDescription: 'Cut start and end points on audio clips with a decoded waveform preview.',
+    description:
+      'Visualize your decoded audio waveform locally, set exact start and end timestamps, audition the selected segment, and export sample-accurate trimmed WAV or browser-supported audio.',
+    keywords: ['audio trimmer', 'cut audio', 'trim mp3', 'clip audio', 'waveform trimmer'],
+    iconName: 'AudioWaveform',
+    status: 'available',
+    phase: 9,
+    processingMode: 'browser-local',
+    component: AudioTrimmerTool,
+    seo: {
+      title: 'Audio Trimmer — Cut Audio Clips in Your Browser | Toolora',
+      description: 'Trim audio files visually with a waveform preview locally in your browser.',
+    },
+    instructions: [
+      'Load a browser-decodable audio file (up to 100 MB).',
+      'Adjust start and end timestamps and preview the highlighted waveform segment.',
+      'Export the trimmed clip as lossless WAV or a supported compressed format.',
+    ],
+    faqs: [
+      {
+        question: 'Does trimming preserve audio quality?',
+        answer: 'Yes. Exporting as 16-bit or 32-bit PCM WAV preserves the full decoded sample accuracy without lossy re-compression.',
+      },
+    ],
+    privacyNote: ACTIVE_MEDIA_PRIVACY_NOTE,
+    limitationsNote:
+      'Relies on browser Web Audio decoding; supported input codecs vary slightly across Chrome, Firefox, and Safari. Recommended for clips under 30 minutes.',
+  },
+  {
+    id: 'video-trimmer',
+    number: 91,
+    name: 'Video Trimmer',
+    slug: 'video-trimmer',
+    category: 'media',
+    shortDescription: 'Trim start and end segments of supported browser video files locally.',
+    description:
+      'Preview a local video, choose exact start and end timestamps, audition the selected segment, and re-encode the trimmed clip locally in a browser-supported container with optional audio preservation.',
+    keywords: ['video trimmer', 'cut video', 'clip video online', 'trim mp4'],
+    iconName: 'Film',
+    status: 'available',
+    phase: 9,
+    processingMode: 'browser-local',
+    component: VideoTrimmerTool,
+    seo: {
+      title: 'Video Trimmer — Trim Video Clips Locally | Toolora',
+      description: 'Trim supported video files directly in your browser without uploading large files.',
+    },
+    instructions: [
+      'Select a browser-playable video file (MP4, WebM, or MOV up to 200 MB).',
+      'Set start and end timestamps and preview the selected segment.',
+      'Choose an available container/codec and export the trimmed video locally.',
+    ],
+    faqs: [
+      {
+        question: 'Is this lossless stream-copy trimming or re-encoding?',
+        answer: 'Browser-local trimming re-encodes the selected segment in real time using Canvas + MediaRecorder so it works with zero server uploads and zero heavy WASM downloads.',
+      },
+    ],
+    privacyNote: ACTIVE_MEDIA_PRIVACY_NOTE,
+    limitationsNote:
+      'Uses real-time browser Canvas + MediaRecorder re-encoding (not lossless stream-copy). Output formats (WebM/MP4) and audio capture support vary by browser; capped at 3 minutes per export.',
+  },
+  {
+    id: 'video-to-gif',
+    number: 92,
+    name: 'Video to GIF',
+    slug: 'video-to-gif',
+    category: 'media',
+    shortDescription: 'Turn short video segments into looping animated GIF89a files in a Web Worker.',
+    description:
+      'Extract a short time range from a local video, configure frame rate, width, color palette, and quantization quality, and encode a genuine animated GIF89a off the main thread in a Web Worker.',
+    keywords: ['video to gif', 'mp4 to gif', 'gif maker', 'animated gif'],
+    iconName: 'Clapperboard',
+    status: 'available',
+    phase: 9,
+    processingMode: 'browser-local',
+    component: VideoToGifTool,
+    seo: {
+      title: 'Video to GIF Converter — Browser-Based GIF Maker | Toolora',
+      description: 'Convert short video clips into animated GIFs locally with adjustable FPS, width, and palette.',
+    },
+    instructions: [
+      'Load a browser-playable video clip (up to 200 MB).',
+      'Choose a segment up to 15 seconds, frame rate (2–20 FPS), width, and color count.',
+      'Generate the GIF89a in a background worker, preview it, and download.',
+    ],
+    faqs: [
+      {
+        question: 'Why are clips capped at 15 seconds and 300 frames?',
+        answer: 'Animated GIFs store indexed frames and grow quickly in memory. Hard limits (15s, 300 frames, 960px max width) keep your browser responsive and prevent out-of-memory crashes.',
+      },
+    ],
+    privacyNote: ACTIVE_MEDIA_PRIVACY_NOTE,
+    limitationsNote:
+      'Capped at 15 seconds, 300 frames, and 960px width for browser memory safety. Video decoding depends on codecs supported natively by your browser.',
+  },
+  {
+    id: 'video-compressor',
+    number: 93,
+    name: 'Video Compressor',
+    slug: 'video-compressor',
+    category: 'media',
+    shortDescription: 'Re-encode supported browser videos at lower bitrate or resolution with honest size reporting.',
+    description:
+      'Reduce video file size locally by scaling dimensions and lowering target video/audio bitrate via Canvas + MediaRecorder, reporting actual measured output size and true percentage reduction.',
+    keywords: ['video compressor', 'shrink video', 'reduce video size', 'compress mp4'],
+    iconName: 'Video',
+    status: 'available',
+    phase: 9,
+    processingMode: 'browser-local',
+    component: VideoCompressorTool,
+    seo: {
+      title: 'Video Compressor — Browser-Based Video Compression | Toolora',
+      description: 'Shrink supported video files locally in your browser by adjusting resolution and bitrate.',
+    },
+    instructions: [
+      'Select a browser-playable video file (up to 200 MB, 4 minutes max).',
+      'Pick target resolution (720p, 480p, 360p, or Original) and bitrate preset.',
+      'Compress locally, review the measured before/after size, and download.',
+    ],
+    faqs: [
+      {
+        question: 'Why might an already compressed video not get smaller?',
+        answer: 'If your source video already uses a very low bitrate, re-encoding at a higher preset can produce a larger file. Toolora always measures the real output and tells you honestly if it did not shrink.',
+      },
+    ],
+    privacyNote: ACTIVE_MEDIA_PRIVACY_NOTE,
+    limitationsNote:
+      'Runs in real time via browser MediaRecorder (capped at 4 minutes / 200 MB). Available output containers (WebM VP9/VP8 or MP4 H.264) vary by browser.',
+  },
+
+  // =========================================================================
+  // CATEGORY 11: SECURITY TOOLS (5) — Phase 9 (Available)
+  // =========================================================================
+  {
+    id: 'password-generator',
+    number: 94,
+    name: 'Password Generator',
+    slug: 'password-generator',
+    category: 'security',
+    shortDescription: 'Generate cryptographically strong passwords locally with unbiased Web Crypto sampling.',
+    description:
+      'Create high-entropy passwords with configurable length, character classes, ambiguity exclusion, custom sets, and batch output using `crypto.getRandomValues()` with rejection sampling—never stored or transmitted.',
+    keywords: ['password generator', 'strong password', 'random password', 'web crypto'],
+    iconName: 'Key',
+    status: 'available',
+    phase: 9,
+    popular: true,
+    processingMode: 'browser-local',
+    component: PasswordGeneratorTool,
+    seo: {
+      title: 'Password Generator — Secure Web Crypto Passwords | Toolora',
+      description: 'Generate strong cryptographic passwords locally using the browser Web Crypto API.',
+    },
+    instructions: [
+      'Set desired password length (4–128), quantity, character classes, or a custom character set.',
+      'Review entropy bits and strength assumptions.',
+      'Copy any individual password, Copy All, or download as .txt.',
+    ],
+    faqs: [
+      {
+        question: 'Does Toolora save generated passwords anywhere?',
+        answer: 'Never. Passwords exist strictly in volatile browser memory, are never written to localStorage, and vanish when you clear or close the page.',
+      },
+    ],
+    privacyNote: ACTIVE_SECURITY_PRIVACY_NOTE,
+  },
+  {
+    id: 'file-signature-inspector',
+    number: 95,
+    name: 'File Type & Signature Inspector',
+    slug: 'file-signature-inspector',
+    category: 'security',
+    shortDescription: 'Inspect local binary magic bytes, detect extension mismatches, and preview hex headers.',
+    description:
+      'Examine the first 256 bytes of any local file to identify its true binary magic-byte signature, compare against its filename extension and browser MIME type, flag disguised executables, and view a safe hex/ASCII header dump.',
+    keywords: [
+      'file signature inspector',
+      'magic bytes',
+      'file type detector',
+      'hex header viewer',
+      'extension mismatch',
+    ],
+    iconName: 'FileSearch',
+    status: 'available',
+    phase: 9,
+    processingMode: 'browser-local',
+    component: FileSignatureInspectorTool,
+    seo: {
+      title: 'File Type & Signature Inspector — Local Magic-Byte Checker | Toolora',
+      description: 'Inspect local file magic bytes, detect spoofed extensions, and view hex headers without uploading or executing files.',
+    },
+    instructions: [
+      'Drop or select any local file (only the first 256 header bytes are read).',
+      'Review the detected magic-byte format, reliable MIME type, and extension match/mismatch status.',
+      'Inspect the hexadecimal and safe ASCII header dump or copy the report.',
+    ],
+    faqs: [
+      {
+        question: 'Does a matching file signature mean the file is safe from malware?',
+        answer: 'No. Magic-byte inspection only verifies container header consistency and spots renamed extensions—it does not scan for viruses, macros, or embedded exploits.',
+      },
+      {
+        question: 'Where is the SHA Hash Generator?',
+        answer: 'SHA-256, SHA-384, and SHA-512 text & file hashing is provided by Toolora’s Hash Generator (/tools/hash-generator) and File Checksum Calculator (/tools/file-checksum-calculator) to avoid duplicate tools.',
+      },
+    ],
+    privacyNote: ACTIVE_SECURITY_PRIVACY_NOTE,
+    limitationsNote:
+      'Identifies common container magic bytes only; does not execute, extract, or scan files for malware. Matching headers do not prove file safety.',
+  },
+  {
+    id: 'file-checksum-calculator',
+    number: 96,
+    name: 'File Checksum Calculator',
+    slug: 'file-checksum-calculator',
+    category: 'security',
+    shortDescription: 'Compute and verify SHA-256, SHA-384, and SHA-512 file checksums locally.',
+    description:
+      'Hash local downloads or release archives inside your browser via Web Crypto, compare against an expected reference digest for instant match/mismatch verification, and export a checksum report.',
+    keywords: ['file checksum', 'sha256 file', 'sha512 verify', 'verify download', 'file hash'],
+    iconName: 'FileDigit',
+    status: 'available',
+    phase: 9,
+    processingMode: 'browser-local',
+    component: FileChecksumCalculatorTool,
+    seo: {
+      title: 'File Checksum Calculator — Verify SHA-256 / SHA-512 Locally | Toolora',
+      description: 'Calculate and verify SHA-256, SHA-384, and SHA-512 checksums for local files without uploading them.',
+    },
+    instructions: [
+      'Drop or select a local file (up to 150 MB single-buffer Web Crypto limit).',
+      'Optionally paste an expected SHA-256, SHA-384, or SHA-512 hex digest to verify an exact match.',
+      'Copy individual digests or download a formatted checksum report.',
+    ],
+    faqs: [
+      {
+        question: 'Does a matching checksum prove a file is malware-free?',
+        answer: 'No. A matching hash confirms byte-for-byte equality against the reference checksum you supplied; it does not scan the file for malware.',
+      },
+    ],
+    privacyNote: ACTIVE_SECURITY_PRIVACY_NOTE,
+    limitationsNote:
+      'Uses native Web Crypto SubtleCrypto.digest (150 MB single-buffer browser safeguard). Legacy MD5 and SHA-1 are intentionally excluded from security verification.',
+  },
+  {
+    id: 'secure-random-generator',
+    number: 97,
+    name: 'Secure Random Generator',
+    slug: 'secure-random-generator',
+    category: 'security',
+    shortDescription: 'Generate cryptographic hex keys, Base64URL tokens, bytes, UUID v4, and unbiased integers.',
+    description:
+      'Produce unbiased bounded integers via rejection sampling, cryptographic hex keys, Base64/Base64URL tokens, raw byte arrays, and RFC 4122 UUID v4 identifiers using `crypto.getRandomValues()`.',
+    keywords: ['secure random', 'hex token generator', 'random bytes', 'secret key', 'csprng'],
+    iconName: 'Dices',
+    status: 'available',
+    phase: 9,
+    processingMode: 'browser-local',
+    component: SecureRandomGeneratorTool,
+    seo: {
+      title: 'Secure Random Token & Number Generator | Toolora',
+      description: 'Generate cryptographically secure hex keys, Base64URL tokens, random bytes, UUID v4, and unbiased integers via Web Crypto.',
+    },
+    instructions: [
+      'Select output mode: Bounded Integers, Hex Tokens, Base64URL, Base64, Random Bytes, or UUID v4.',
+      'Configure quantity, byte length, or min/max integer bounds and generate.',
+      'Copy or download values directly from your browser.',
+    ],
+    faqs: [
+      {
+        question: 'Why does Toolora use rejection sampling instead of modulo (%) for integers?',
+        answer: 'Simple modulo introduces slight statistical bias when 2^32 is not evenly divisible by the range size. Rejection sampling discards out-of-range draws so every integer has exact uniform probability.',
+      },
+    ],
+    privacyNote: ACTIVE_SECURITY_PRIVACY_NOTE,
+  },
+  {
+    id: 'text-encoding-decoding',
+    number: 98,
+    name: 'Text Encoding / Decoding Tool',
+    slug: 'text-encoding-decoding',
+    category: 'security',
+    shortDescription: 'Encode and decode Base64, URL, HTML entities, Unicode escapes, and UTF-8 Hex.',
+    description:
+      'Safely transform UTF-8 text across Base64/Base64URL, URL encoding, HTML entities, Unicode escapes, and hexadecimal byte strings with strict invalid-input diagnostics and clear encoding-vs-encryption guidance.',
+    keywords: ['text encoder', 'base64 decode', 'html entities', 'hex decoder', 'unicode escape'],
+    iconName: 'Binary',
+    status: 'available',
+    phase: 9,
+    processingMode: 'browser-local',
+    component: TextEncodingDecodingTool,
+    seo: {
+      title: 'Text Encoding & Decoding Tool — Base64, URL, HTML, Unicode & Hex | Toolora',
+      description: 'Encode and decode Base64, URL encoding, HTML entities, Unicode escapes, and UTF-8 hex locally.',
+    },
+    instructions: [
+      'Choose the encoding format (Base64, URL, HTML Entities, Unicode Escapes, or Hex) and Encode/Decode direction.',
+      'Paste UTF-8 text to view live transformed output and byte counts.',
+      'Swap input/output, copy to clipboard, or download as .txt.',
+    ],
+    faqs: [
+      {
+        question: 'Does encoding protect confidential data?',
+        answer: 'No. Encoding is completely reversible without a secret key and only transforms data representation for transport or escaping—never use it for confidentiality or password storage.',
+      },
+    ],
+    privacyNote: ACTIVE_SECURITY_PRIVACY_NOTE,
+  },
+
+  // =========================================================================
+  // CATEGORY 12: PRODUCTIVITY TOOLS (8) — Phase 8 (Available)
+  // =========================================================================
+  {
+    id: 'unit-converter',
+    number: 99,
+    name: 'Unit Converter',
+    slug: 'unit-converter',
+    category: 'productivity',
+    shortDescription: 'Convert length, weight, temperature, area, volume, speed, and data units.',
+    description:
+      'Accurate multi-category unit converter covering metric, imperial, temperature, area, volume, time, speed, and digital storage units.',
+    keywords: ['unit converter', 'metric to imperial', 'kg to lbs', 'celsius to fahrenheit'],
+    iconName: 'Ruler',
+    status: 'available',
+    phase: 8,
+    popular: true,
+    processingMode: 'browser-local',
+    component: UnitConverterTool,
+    seo: {
+      title: 'Unit Converter — Length, Weight, Temp & Data Free | Toolora',
+      description: 'Convert metric, imperial, temperature, area, volume, speed, and storage units accurately.',
+    },
+    instructions: [
+      'Select a measurement category (e.g., Length, Weight, or Digital Data).',
+      'Enter a value and choose source and target units.',
+      'Read exact converted values and full-category equivalents immediately.',
+    ],
+    faqs: [
+      {
+        question: 'Are conversion factors based on international standards?',
+        answer: 'Yes. Standard SI, NIST, and IEC binary/decimal conversion constants are used throughout.',
+      },
+    ],
+    privacyNote: ACTIVE_PRODUCTIVITY_PRIVACY_NOTE,
+  },
+  {
+    id: 'currency-calculator',
+    number: 100,
+    name: 'Currency Calculator',
+    slug: 'currency-calculator',
+    category: 'productivity',
+    shortDescription: 'Manual-rate currency converter with transparent custom exchange rates.',
+    description:
+      'Convert amounts across currencies using your own exact exchange rate (such as your bank or invoice rate) with instant inverse conversion and conversion table—never fabricated live rates.',
+    keywords: ['currency calculator', 'exchange rate calculator', 'manual currency converter'],
+    iconName: 'Coins',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: CurrencyCalculatorTool,
+    seo: {
+      title: 'Manual-Rate Currency Calculator Online Free | Toolora',
+      description: 'Calculate exact currency conversions using your own bank or invoice exchange rate with zero fabricated quotes.',
+    },
+    instructions: [
+      'Select source and target currency codes.',
+      'Enter your exact exchange rate (for example from your bank or card statement).',
+      'Calculate forward and reverse amounts plus a quick reference table.',
+    ],
+    faqs: [
+      {
+        question: 'Why does this calculator use manual exchange rates?',
+        answer: 'Reliable real-time FX feeds require paid APIs. Toolora never displays fake or stale "live" rates—letting you enter the exact rate you actually receive.',
+      },
+    ],
+    privacyNote: ACTIVE_PRODUCTIVITY_PRIVACY_NOTE,
+    limitationsNote:
+      'Manual-rate calculation tool. Toolora does not display fabricated live market exchange rates; always enter your actual transaction or reference rate.',
+  },
+  {
+    id: 'stopwatch',
+    number: 101,
+    name: 'Stopwatch',
+    slug: 'stopwatch',
+    category: 'productivity',
+    shortDescription: 'High-precision stopwatch with lap splits, pause/resume, and CSV export.',
+    description:
+      'Track elapsed time to the millisecond using high-resolution browser timing with unlimited lap recording and exportable split logs.',
+    keywords: ['stopwatch', 'lap timer', 'online timer', 'chronometer'],
+    iconName: 'Timer',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: StopwatchTool,
+    seo: {
+      title: 'Online Stopwatch with Lap Splits & Export | Toolora',
+      description: 'Precision browser stopwatch with lap splits, keyboard shortcuts, and CSV export.',
+    },
+    instructions: [
+      'Click Start (or press Space) to begin timing.',
+      'Record laps as needed and pause or reset anytime.',
+      'Export recorded laps as formula-safe CSV if desired.',
+    ],
+    faqs: [
+      {
+        question: 'Does the stopwatch drift if I switch tabs?',
+        answer: 'No. Elapsed time is derived from high-resolution performance timestamps rather than frame counters.',
+      },
+    ],
+    privacyNote: ACTIVE_PRODUCTIVITY_PRIVACY_NOTE,
+  },
+  {
+    id: 'countdown-timer',
+    number: 102,
+    name: 'Countdown Timer',
+    slug: 'countdown-timer',
+    category: 'productivity',
+    shortDescription: 'Set custom countdown timers with optional gentle Web Audio alerts.',
+    description:
+      'Run focused countdown sessions for work sprints, cooking, or presentations with quick presets, pause/resume, and optional synthesized end chime.',
+    keywords: ['countdown timer', 'pomodoro timer', 'alarm timer', 'focus timer'],
+    iconName: 'Hourglass',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: CountdownTimerTool,
+    seo: {
+      title: 'Countdown Timer — Focus & Session Timer Free | Toolora',
+      description: 'Simple browser countdown timer with presets and optional synthesized audio chime.',
+    },
+    instructions: [
+      'Set hours, minutes, and seconds or choose a quick preset.',
+      'Start the countdown and toggle audio chime on or off.',
+    ],
+    faqs: [
+      {
+        question: 'Does the timer work offline once the page is loaded?',
+        answer: 'Yes. Timing and Web Audio chime synthesis run completely locally.',
+      },
+    ],
+    privacyNote: ACTIVE_PRODUCTIVITY_PRIVACY_NOTE,
+  },
+  {
+    id: 'date-calculator',
+    number: 103,
+    name: 'Date Calculator',
+    slug: 'date-calculator',
+    category: 'productivity',
+    shortDescription: 'Add or subtract days, weeks, months, or business days from any date.',
+    description:
+      'Find exact past or future calendar dates by adding or subtracting days, weeks, months, years, or Monday–Friday business days.',
+    keywords: ['date calculator', 'add days to date', 'business days calculator'],
+    iconName: 'CalendarDays',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: DateCalculatorTool,
+    seo: {
+      title: 'Date Calculator — Add or Subtract Days & Business Days | Toolora',
+      description: 'Add or subtract calendar days, weeks, months, or weekdays from any starting date.',
+    },
+    instructions: [
+      'Pick a starting date.',
+      'Choose Add or Subtract and specify days, weeks, months, years, or business days.',
+      'Read the resulting date, ISO format, and day of the week.',
+    ],
+    faqs: [
+      {
+        question: 'Can it calculate a deadline 15 business days from today?',
+        answer: 'Yes. Business-day mode automatically skips Saturdays, Sundays, and any optional holiday dates you enter.',
+      },
+    ],
+    privacyNote: ACTIVE_PRODUCTIVITY_PRIVACY_NOTE,
+  },
+  {
+    id: 'calendar-generator',
+    number: 104,
+    name: 'Calendar Generator',
+    slug: 'calendar-generator',
+    category: 'productivity',
+    shortDescription: 'Generate clean printable monthly or yearly calendars for any year.',
+    description:
+      'Create minimalist monthly or 12-month printable calendars with Monday or Sunday week start and week number options.',
+    keywords: ['calendar generator', 'printable calendar', 'monthly calendar', 'yearly calendar'],
+    iconName: 'Calendar',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: CalendarGeneratorTool,
+    seo: {
+      title: 'Printable Calendar Generator — Monthly & Yearly | Toolora',
+      description: 'Generate clean, printable monthly or full-year calendars directly in your browser.',
+    },
+    instructions: [
+      'Choose any year and monthly or full-year layout.',
+      'Select Sunday or Monday as the first day of the week and optional ISO week numbers.',
+      'Download vector SVG or print / save as PDF cleanly from your browser.',
+    ],
+    faqs: [
+      {
+        question: 'Can I generate calendars for future or past years?',
+        answer: 'Yes. Any Gregorian calendar year between 1900 and 2200 is supported accurately.',
+      },
+    ],
+    privacyNote: ACTIVE_PRODUCTIVITY_PRIVACY_NOTE,
+  },
+  {
+    id: 'world-clock',
+    number: 105,
+    name: 'World Clock',
+    slug: 'world-clock',
+    category: 'productivity',
+    shortDescription: 'Track live local times across global cities and compare time zones.',
+    description:
+      'Add cities worldwide to monitor current local times, UTC offsets, daylight saving status, and working-hour overlaps using standard browser `Intl` time zones.',
+    keywords: ['world clock', 'time zone converter', 'utc time', 'meeting planner'],
+    iconName: 'Globe',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: WorldClockTool,
+    seo: {
+      title: 'World Clock & Time Zone Comparison Online Free | Toolora',
+      description: 'Monitor live local times across cities worldwide and compare time zone offsets.',
+    },
+    instructions: [
+      'Browse default major cities or add curated IANA time zones.',
+      'Toggle 12-hour or 24-hour display.',
+      'Use the meeting time shift slider to preview working-hour overlaps.',
+    ],
+    faqs: [
+      {
+        question: 'Are daylight saving changes handled automatically?',
+        answer: 'Yes. Standard browser IANA `Intl.DateTimeFormat` timezone data handles DST rules accurately.',
+      },
+    ],
+    privacyNote: ACTIVE_PRODUCTIVITY_PRIVACY_NOTE,
+  },
+  {
+    id: 'daily-planner',
+    number: 106,
+    name: 'Daily Planner',
+    slug: 'daily-planner',
+    category: 'productivity',
+    shortDescription: 'Organize top priorities, time blocks, and tasks stored privately in your browser.',
+    description:
+      'Plan your day with top priorities, hourly time blocks, quick notes, and a printable summary—session-only by default with optional local browser persistence.',
+    keywords: ['daily planner', 'day schedule', 'time blocking', 'local task planner'],
+    iconName: 'CheckSquare',
+    status: 'available',
+    phase: 8,
+    processingMode: 'browser-local',
+    component: DailyPlannerTool,
+    seo: {
+      title: 'Daily Planner — Local Time Blocking & Tasks | Toolora',
+      description: 'Plan daily priorities and time blocks privately in your browser with printable output.',
+    },
+    instructions: [
+      'Add your top 3 priorities, action tasks, and hourly time blocks.',
+      'Optionally enable "Save plan in this browser" or export/import JSON backups.',
+      'Print cleanly anytime.',
+    ],
+    faqs: [
+      {
+        question: 'Where are my daily planner entries saved?',
+        answer: 'Entries stay in current tab memory by default. If you opt into browser storage, data stays strictly in your own browser localStorage and can be cleared in one click.',
+      },
+    ],
+    privacyNote: ACTIVE_PRODUCTIVITY_PRIVACY_NOTE,
+    limitationsNote:
+      'Session-only by default. Opt-in local storage keeps data only on this browser and device; export JSON if you want a portable backup.',
+  },
+];
