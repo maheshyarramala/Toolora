@@ -37,9 +37,7 @@ describe('Document Studio', () => {
 
     await user.selectOptions(screen.getByLabelText('Document template'), 'report');
     expect(screen.getByRole('textbox', { name: 'Document title' })).toHaveValue('Project Report');
-    expect(screen.getByRole('textbox', { name: 'Document content' })).toHaveValue(
-      expect.stringContaining('Executive Summary'),
-    );
+    expect((screen.getByRole('textbox', { name: 'Document content' }) as HTMLTextAreaElement).value).toContain('Executive Summary');
 
     const editor = screen.getByRole('textbox', { name: 'Document content' });
     await user.clear(editor);
