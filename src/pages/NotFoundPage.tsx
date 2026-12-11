@@ -2,13 +2,14 @@ import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { SearchBox } from '../components/search/SearchBox';
 import { SeoHead } from '../components/seo/SeoHead';
+import { TOTAL_TOOLS_COUNT } from '../registry/toolRegistry';
 
 export function NotFoundPage() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-20 text-center sm:px-6 lg:px-8">
       <SeoHead
         title="Page Not Found | Toolora"
-        description="The requested Toolora page could not be found. Search all 106 tools or return to the homepage."
+        description={`The requested Toolora page could not be found. Search all ${TOTAL_TOOLS_COUNT} tools or return to the homepage.`}
       />
 
       <p className="font-mono text-sm font-semibold text-indigo-700 tabular-nums dark:text-indigo-400">
@@ -18,7 +19,7 @@ export function NotFoundPage() {
         Page not found
       </h1>
       <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-400">
-        We couldn&apos;t find the tool or page you were looking for. Try searching our 106-tool
+        We couldn&apos;t find the tool or page you were looking for. Try searching our {TOTAL_TOOLS_COUNT}-tool
         directory below or return home.
       </p>
 

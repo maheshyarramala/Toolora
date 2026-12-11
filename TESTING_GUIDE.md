@@ -13,7 +13,8 @@
 
 ## Current Automated Coverage (Phases 1–9 — 26 Test Files, 261 Tests)
 
-- **`src/tests/registry.test.ts`**: Validates all 12 categories, 106 unique tools, per-category counts, Phase 9 status counts (**106 available = 100%, 0 coming-soon** across all 12 suites), duplicate SHA resolution (`#33 Hash Generator` preserved, `#95 File Type & Signature Inspector` distinct, legacy `sha-hash-generator` absent from registry), search relevance, strictly available popular tools, and related tools.
+- **`src/tests/registry.test.ts`**: Validates all 12 categories, 109 unique tools, per-category counts, status counts (**109 available = 100%, 0 coming-soon**), duplicate SHA resolution (`#33 Hash Generator` preserved, `#95 File Type & Signature Inspector` distinct, legacy `sha-hash-generator` absent from registry), search relevance, strictly available popular tools, and related tools.
+- **Media Studio tests:** `src/tests/mediaServices.test.ts` covers local request limits and existing media regressions; `src/tests/mediaStudioToolsUi.test.tsx` verifies mode/operation selection and capability disclosures. Browser/device codec output and cancellation cleanup are additionally covered by the real-browser checklist in `DEPLOYMENT_GUIDE.md`.
 - **`src/tests/storage.test.ts`**: Validates theme preference persistence and recently viewed tools `localStorage` behavior.
 - **`src/tests/app.test.tsx`**: Validates homepage rendering, live search dropdown navigation into active Phase 3 PDF tools, direct Phase 4–9 tool routing (including `/tools/password-generator`, `/tools/audio-converter`, `/tools/file-signature-inspector`), canonical redirect from legacy `/tools/sha-hash-generator` → `/tools/hash-generator`, direct category routing, dark mode toggling, and 404 fallback.
 - **`src/tests/fileService.test.ts`**: Validates file size formatting, filename sanitization (path traversal, reserved chars, control chars, length limits), binary magic-byte detection, `ObjectUrlManager` cleanup, sanitized downloads, and JSZip archive generation.
@@ -41,6 +42,5 @@ JSDOM does **not** implement native browser audio/video codec decoders (`AudioCo
 - **Verified by automated tests:** RIFF/WAVE binary PCM encoding, channel slicing/resampling, waveform peak extraction, binary `GIF89a` quantization/LZW encoding (`gifenc`), trim validation, video dimension & compression delta math, and error/cleanup handling via mocked browser APIs.
 - **Requires manual real-browser verification (Chrome, Firefox, Safari, Edge):** Real audio decoding of MP3/M4A/OGG/FLAC files, real-time `MediaRecorder` WebM/OGG/M4A audio and VP8/VP9/H.264 video re-encoding, audio track preservation during video trim/compress, and real-video frame extraction into `gif.worker.ts`.
 
-## Upcoming Testing Standards (Phase 10)
-
-Phase 10 will perform end-to-end real-browser QA (Playwright + manual cross-browser checks including real audio/video codecs and live camera scanning), security hardening audit, final SEO checks, and Cloudflare Pages deployment verification.
+## Upcoming Testing Standards (Phase 13)
+Final release validation includes end-to-end real-browser QA (Playwright + manual cross-browser checks including real audio/video codecs and live camera scanning), security hardening audit, final SEO checks, and Cloudflare Pages deployment verification.

@@ -5,7 +5,7 @@ import { SearchBox } from '../components/search/SearchBox';
 import { SeoHead } from '../components/seo/SeoHead';
 import { Breadcrumbs } from '../components/ui/Breadcrumbs';
 import { ToolCard } from '../components/ui/ToolCard';
-import { getPopularTools, searchTools } from '../registry/toolRegistry';
+import { getPopularTools, searchTools, TOTAL_TOOLS_COUNT } from '../registry/toolRegistry';
 import type { ToolCategoryId } from '../types/tool';
 
 export function SearchResultsPage() {
@@ -23,7 +23,7 @@ export function SearchResultsPage() {
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <SeoHead
         title={query ? `Search: "${query}" | Toolora` : 'Search Tools | Toolora'}
-        description="Search across all 106 planned free browser-based tools on Toolora."
+        description={`Search across all ${TOTAL_TOOLS_COUNT} free browser-based tools on Toolora.`}
         canonicalPath="/search"
       />
 

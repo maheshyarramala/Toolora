@@ -29,6 +29,10 @@ import {
   reencodeVideoSegment,
   type VideoMetadata,
 } from '../services/media/videoEngineService';
+import {
+  MEDIA_STUDIO_OPERATIONS,
+  validateMediaStudioRequest,
+} from '../services/media/mediaStudioService';
 
 function createSineWave(sampleRate: number, durationSec: number, freqHz = 440): Float32Array {
   const length = Math.round(sampleRate * durationSec);
@@ -40,6 +44,56 @@ function createSineWave(sampleRate: number, durationSec: number, freqHz = 440): 
 }
 
 describe('Phase 9 Media Services (JSDOM pure-logic + mocked browser API paths)', () => {
+  describe('Media Studio request validation', () => {
+    const makeFile = (name: string, size = 1) => {
+      const file = new File(['x'], name);
+      Object.defineProperty(file, 'size', { value: size });
+      return file;
+    };
+
+    it('requires exactly one file except for merges and caps merge batches', () => {
+      const file = makeFile('clip.mp4');
+      expect(validateMediaStudioRequest({ kind: 'video', operation: 'convert', files: [] })).toMatch(/select a media file/i);
+      expect(validateMediaStudioRequest({ kind: 'video', operation: 'convert', files: [file, file] })).toMatch(/exactly one/i);
+      expect(validateMediaStudioRequest({ kind: 'audio', operation: 'merge', files: [file] })).toMatch(/at least two/i);
+      expect(validateMediaStudioRequest({ kind: 'audio', operation: 'merge', files: Array(6).fill(file) })).toMatch(/no more than 5/i);
+      expect(validateMediaStudioRequest({ kind: 'audio', operation: 'merge', files: [file, makeFile('other.wav')] })).toBeNull();
+      expect(validateMediaStudioRequest({
+        kind: 'audio',
+        operation: 'merge',
+        files: [
+          makeFile('part-a.wav', 60 * 1024 * 1024),
+          makeFile('part-b.wav', 41 * 1024 * 1024),
+        ],
+      })).toMatch(/combined merge input exceeds the 100 MB/i);
+    });
+
+    it('rejects empty and oversized files before creating a worker', () => {
+      expect(validateMediaStudioRequest({
+        kind: 'audio',
+        operation: 'metadata',
+        files: [makeFile('empty.wav', 0)],
+      })).toMatch(/empty/i);
+      expect(validateMediaStudioRequest({
+        kind: 'audio',
+        operation: 'metadata',
+        files: [makeFile('large.wav', 100 * 1024 * 1024 + 1)],
+      })).toMatch(/100 MB/i);
+      expect(validateMediaStudioRequest({
+        kind: 'video',
+        operation: 'metadata',
+        files: [makeFile('large.mp4', 200 * 1024 * 1024 + 1)],
+      })).toMatch(/200 MB/i);
+    });
+
+    it('keeps the existing media operations while exposing the broader Studio actions', () => {
+      expect(MEDIA_STUDIO_OPERATIONS.audio.map(({ id }) => id)).toContain('to-mp3');
+      expect(MEDIA_STUDIO_OPERATIONS.video.map(({ id }) => id)).toEqual(
+        expect.arrayContaining(['extract-audio', 'gif', 'frames', 'thumbnail', 'subtitles']),
+      );
+    });
+  });
+
   describe('Codec support & trim validation', () => {
     it('always provides offline 16-bit and 32-bit PCM WAV export options', () => {
       const formats = getSupportedAudioExportFormats();

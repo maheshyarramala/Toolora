@@ -12,6 +12,7 @@ import {
   getToolBySlug,
   getToolEngineSpec,
   isToolExecutable,
+  TOTAL_TOOLS_COUNT,
 } from '../registry/toolRegistry';
 import { formatFileSize } from '../services/fileService';
 import type { ToolEngineSpec } from '../types/engine';
@@ -181,7 +182,7 @@ export function ToolDetailPage() {
                     to="/tools"
                     className="inline-flex min-h-[40px] items-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                   >
-                    Browse All 106 Tools
+                    Browse All {TOTAL_TOOLS_COUNT} Tools
                   </Link>
                 </div>
               </div>

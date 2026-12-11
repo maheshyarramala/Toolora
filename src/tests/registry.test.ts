@@ -23,14 +23,14 @@ describe('Toolora Tool Registry & Categories', () => {
     expect(routes.size).toBe(12);
   });
 
-  it('registers exactly 106 planned tools with unique IDs, slugs, and sequential numbers', () => {
-    expect(TOTAL_TOOLS_COUNT).toBe(106);
-    expect(TOOLS_REGISTRY).toHaveLength(106);
+  it('registers 109 tools with unique IDs, slugs, and sequential numbers', () => {
+    expect(TOTAL_TOOLS_COUNT).toBe(109);
+    expect(TOOLS_REGISTRY).toHaveLength(109);
 
     const ids = new Set(TOOLS_REGISTRY.map((t) => t.id));
     const slugs = new Set(TOOLS_REGISTRY.map((t) => t.slug));
-    expect(ids.size).toBe(106);
-    expect(slugs.size).toBe(106);
+    expect(ids.size).toBe(109);
+    expect(slugs.size).toBe(109);
 
     TOOLS_REGISTRY.forEach((tool, idx) => {
       expect(tool.number).toBe(idx + 1);
@@ -43,8 +43,8 @@ describe('Toolora Tool Registry & Categories', () => {
 
   it('matches the planned per-category tool counts', () => {
     const expectedCounts: Record<string, number> = {
-      pdf: 12,
-      image: 12,
+      pdf: 13,
+      image: 13,
       developer: 15,
       data: 8,
       business: 8,
@@ -52,7 +52,7 @@ describe('Toolora Tool Registry & Categories', () => {
       text: 10,
       design: 8,
       qr: 5,
-      media: 5,
+      media: 6,
       security: 5,
       productivity: 8,
     };
@@ -62,17 +62,17 @@ describe('Toolora Tool Registry & Categories', () => {
     }
   });
 
-  it('honestly reports Phase 9 tool statuses (106 available across all 12 suites; 0 coming-soon)', () => {
+  it('honestly reports tool statuses (109 available across all 12 suites; 0 coming-soon)', () => {
     const counts = getToolStatusCounts();
-    expect(counts.available).toBe(106);
+    expect(counts.available).toBe(109);
     expect(counts['coming-soon']).toBe(0);
 
     const availableTools = TOOLS_REGISTRY.filter((tool) => tool.status === 'available');
-    expect(availableTools).toHaveLength(106);
+    expect(availableTools).toHaveLength(109);
     expect(availableTools.every((tool) => Boolean(tool.component))).toBe(true);
 
-    expect(availableTools.filter((tool) => tool.category === 'pdf')).toHaveLength(12);
-    expect(availableTools.filter((tool) => tool.category === 'image')).toHaveLength(12);
+    expect(availableTools.filter((tool) => tool.category === 'pdf')).toHaveLength(13);
+    expect(availableTools.filter((tool) => tool.category === 'image')).toHaveLength(13);
     expect(availableTools.filter((tool) => tool.category === 'developer')).toHaveLength(15);
     expect(availableTools.filter((tool) => tool.category === 'data')).toHaveLength(8);
     expect(availableTools.filter((tool) => tool.category === 'business')).toHaveLength(8);
@@ -80,7 +80,7 @@ describe('Toolora Tool Registry & Categories', () => {
     expect(availableTools.filter((tool) => tool.category === 'text')).toHaveLength(10);
     expect(availableTools.filter((tool) => tool.category === 'design')).toHaveLength(8);
     expect(availableTools.filter((tool) => tool.category === 'qr')).toHaveLength(5);
-    expect(availableTools.filter((tool) => tool.category === 'media')).toHaveLength(5);
+    expect(availableTools.filter((tool) => tool.category === 'media')).toHaveLength(6);
     expect(availableTools.filter((tool) => tool.category === 'security')).toHaveLength(5);
     expect(availableTools.filter((tool) => tool.category === 'productivity')).toHaveLength(8);
 
@@ -96,6 +96,9 @@ describe('Toolora Tool Registry & Categories', () => {
 
     // Legacy duplicate slug is not registered as a duplicate entry (handled via canonical route redirect)
     expect(getToolBySlug('sha-hash-generator')).toBeUndefined();
+    expect(getToolBySlug('advanced-pdf-studio')?.component).toBeDefined();
+    expect(getToolBySlug('photo-editor-studio')?.component).toBeDefined();
+    expect(getToolBySlug('media-studio')?.component).toBeDefined();
   });
 
   it('searches accurately by name, keyword, category, and description', () => {

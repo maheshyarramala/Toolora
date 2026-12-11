@@ -1,0 +1,119 @@
+import { PDFDict, PDFDocument, PDFName, StandardFonts } from 'pdf-lib';
+import { describe, expect, it } from 'vitest';
+import { protectPdfWithPassword } from '../services/pdf/pdfCryptoService';
+import { SINGLE_PDF_VALIDATION } from '../services/pdf/pdfValidationPreset';
+import {
+  exportPdfStudioDocument,
+  extractPdfText,
+  inspectPdfStudioFormFields,
+} from '../services/pdf/pdfStudioService';
+import { validateFiles } from '../services/fileValidationService';
+
+const ONE_BY_ONE_PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+  0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+  0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41,
+  0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00,
+  0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+  0x42, 0x60, 0x82,
+]);
+
+async function createStudioPdf(): Promise<Uint8Array> {
+  const document = await PDFDocument.create();
+  const font = await document.embedFont(StandardFonts.Helvetica);
+  const firstPage = document.addPage([300, 400]);
+  const secondPage = document.addPage([320, 500]);
+  firstPage.drawText('Local studio page one', { x: 30, y: 350, size: 14, font });
+  secondPage.drawText('Local studio page two', { x: 30, y: 450, size: 14, font });
+  const form = document.getForm();
+  form.createTextField('customer.name').addToPage(firstPage, { x: 30, y: 300, width: 180, height: 24 });
+  form.createCheckBox('customer.confirmed').addToPage(firstPage, { x: 30, y: 260, width: 16, height: 16 });
+  document.setTitle('Studio source');
+  return document.save({ useObjectStreams: false });
+}
+
+describe('Advanced PDF Studio services', () => {
+  it('detects AcroForm fields and exports a new multipage copy with metadata, form values, crop and page annotations', async () => {
+    const source = await createStudioPdf();
+    const fields = await inspectPdfStudioFormFields(source);
+    expect(fields.map(({ name, type }) => [name, type])).toEqual([
+      ['customer.name', 'text'],
+      ['customer.confirmed', 'checkbox'],
+    ]);
+
+    const output = await exportPdfStudioDocument(source, {
+      metadata: {
+        title: 'Edited title',
+        author: 'Toolora test',
+        keywords: 'private, local',
+      },
+      formValues: {
+        'customer.name': 'Ada Lovelace',
+        'customer.confirmed': 'true',
+      },
+      annotationLayers: [
+        { pageNumber: 1, png: ONE_BY_ONE_PNG },
+        { pageNumber: 2, png: ONE_BY_ONE_PNG },
+      ],
+      crop: {
+        pageNumber: 2,
+        leftPercent: 10,
+        topPercent: 20,
+        widthPercent: 50,
+        heightPercent: 60,
+      },
+    });
+
+    const edited = await PDFDocument.load(output);
+    expect(edited.getPageCount()).toBe(2);
+    expect(edited.getTitle()).toBe('Edited title');
+    expect(edited.getAuthor()).toBe('Toolora test');
+    expect(edited.getPages()[1].getCropBox().width).toBeCloseTo(160);
+    expect(edited.getPages()[1].getCropBox().height).toBeCloseTo(300);
+    for (const page of edited.getPages()) {
+      expect(page.node.Resources()?.lookupMaybe(PDFName.of('XObject'), PDFDict)?.keys().length).toBeGreaterThan(0);
+    }
+    const editedForm = edited.getForm();
+    expect(editedForm.getTextField('customer.name').getText()).toBe('Ada Lovelace');
+    expect(editedForm.getCheckBox('customer.confirmed').isChecked()).toBe(true);
+    expect(source).not.toEqual(output);
+  });
+
+  it('extracts selectable text from each page of a multipage PDF', async () => {
+    const text = await extractPdfText(await createStudioPdf());
+    expect(text).toContain('Local studio page one');
+    expect(text).toContain('Local studio page two');
+  });
+
+  it('rejects invalid and encrypted PDFs with explicit errors', async () => {
+    await expect(exportPdfStudioDocument(new Uint8Array([0x00, 0x01]), {})).rejects.toThrow(/parse this PDF/i);
+
+    const encrypted = await protectPdfWithPassword(await createStudioPdf(), {
+      userPassword: 'local-password',
+      ownerPassword: 'owner-password',
+      allowPrinting: true,
+      allowCopying: false,
+      allowModifying: false,
+    });
+    await expect(exportPdfStudioDocument(encrypted.bytes, {})).rejects.toThrow(/encrypted/i);
+  });
+
+  it('honors cancellation and the existing 50 MB file validation limit', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(exportPdfStudioDocument(await createStudioPdf(), {}, controller.signal))
+      .rejects.toMatchObject({ name: 'AbortError' });
+
+    const oversized = new File(
+      [new Uint8Array(SINGLE_PDF_VALIDATION.maxFileSizeBytes! + 1)],
+      'large.pdf',
+      { type: 'application/pdf' },
+    );
+    const validation = await validateFiles([oversized], [], SINGLE_PDF_VALIDATION);
+    expect(validation.accepted).toHaveLength(0);
+    expect(validation.errors.length).toBeGreaterThan(0);
+  });
+});

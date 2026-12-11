@@ -62,12 +62,12 @@ const HOME_FAQS = [
   {
     question: 'Are all tools on Toolora really free?',
     answer:
-      'Yes. Toolora is designed with zero subscriptions, zero premium locks, and no mandatory sign-up. All 106 planned tools will be freely accessible once released.',
+      `Yes. Toolora is designed with zero subscriptions, zero premium locks, and no mandatory sign-up. All ${TOTAL_TOOLS_COUNT} tools are freely accessible.`,
   },
   {
-    question: 'Are all 106 tools live today?',
+    question: `Are all ${TOTAL_TOOLS_COUNT} tools live today?`,
     answer:
-      'Yes. All 106 unique tools across all 12 categories—PDF, Image, Developer, Data & Spreadsheets, Business, Calculators, Text, Design, QR & Barcode, Media, Security, and Productivity—are live and run 100% locally in your browser.',
+      `Yes. All ${TOTAL_TOOLS_COUNT} tools across all ${TOTAL_CATEGORIES_COUNT} categories—PDF, Image, Developer, Data & Spreadsheets, Business, Calculators, Text, Design, QR & Barcode, Media, Security, and Productivity—are live and run locally in your browser, subject to the limitations disclosed on each tool page.`,
   },
   {
     question: 'Are my files uploaded to a remote server?',

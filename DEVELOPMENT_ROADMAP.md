@@ -1,6 +1,6 @@
 # Toolora Development Roadmap
 
-Toolora is developed in 10 structured phases to ensure every released utility is genuinely functional, accessible, and tested.
+Toolora is delivered through structured product phases to ensure every released utility is genuinely functional, accessible, and tested.
 
 | Phase | Scope | Status |
 | :--- | :--- | :--- |
@@ -13,4 +13,7 @@ Toolora is developed in 10 structured phases to ensure every released utility is
 | **Phase 7** | **Business (8), Calculators (10) & Text (10):** Invoices, Receipts, Quotations, Indian GST tools, P&L, EMI/Loan/Interest/Date calculators, Word/Char Counter, Diff, Text utilities. | Planned |
 | **Phase 8** | **Design (8), QR & Barcode (5) & Productivity (8):** Color/CSS generators, WCAG Contrast, QR/Wi-Fi/vCard/Barcode tools, Unit Converter, Manual Currency Calculator, Timers, World Clock, Daily Planner. | Planned |
 | **Phase 9** | **Media (5) & Security (5):** Audio/Video browser API tools with codec disclosures, Web Crypto Password, SHA Hash, File Checksum, Secure Random, Text Encoding. | Planned |
-| **Phase 10** | **Final QA, Security, Performance & Launch:** Full Playwright E2E coverage, accessibility audit, Core Web Vitals optimization, and Cloudflare Pages production verification. | Planned |
+| **Phase 10** | **Advanced PDF Studio:** Local PDF OCR, annotations, form filling, comparison, cropping, and metadata editing. | Completed |
+| **Phase 11** | **Photo Editor Studio:** Layered browser-local image editing, filters, projects, and export. | Completed |
+| **Phase 12** | **Media Studio:** Lazy-loaded browser-local audio/video conversion, trimming, merging, transformations, and metadata; finish real-browser codec verification. | In Progress |
+| **Phase 13** | **Final QA, Security, Performance & Launch:** Full Playwright E2E coverage, accessibility audit, Core Web Vitals optimization, and Cloudflare Pages production verification. | Planned |

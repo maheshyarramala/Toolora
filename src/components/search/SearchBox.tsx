@@ -2,7 +2,7 @@ import { ArrowRight, Search, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CATEGORY_MAP } from '../../categories/categories';
-import { getStatusLabel, searchTools } from '../../registry/toolRegistry';
+import { getStatusLabel, searchTools, TOTAL_TOOLS_COUNT } from '../../registry/toolRegistry';
 import { ToolIcon } from '../ui/ToolIcon';
 
 interface SearchBoxProps {
@@ -16,7 +16,7 @@ interface SearchBoxProps {
 const SUGGESTED_QUERIES = ['PDF Merger', 'Image Compressor', 'JSON Formatter', 'GST Invoice', 'QR Code'];
 
 export function SearchBox({
-  placeholder = 'Search 106 tools by name, category, or task (e.g., PDF, JSON, EMI)...',
+  placeholder = `Search ${TOTAL_TOOLS_COUNT} tools by name, category, or task (e.g., PDF, JSON, EMI)...`,
   initialQuery = '',
   size = 'lg',
   autoFocus = false,

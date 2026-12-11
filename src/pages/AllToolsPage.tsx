@@ -47,8 +47,8 @@ export function AllToolsPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <SeoHead
-        title="All 106 Online Tools Directory | Toolora"
-        description="Browse the complete Toolora directory of 106 planned free browser-based tools across 12 categories including PDF, image, developer, data, business, and finance."
+        title={`All ${TOTAL_TOOLS_COUNT} Online Tools Directory | Toolora`}
+        description={`Browse the complete Toolora directory of ${TOTAL_TOOLS_COUNT} free browser-based tools across ${TOTAL_CATEGORIES_COUNT} categories including PDF, image, developer, data, business, and finance.`}
         canonicalPath="/tools"
       />
 

@@ -1,6 +1,6 @@
-# Toolora Tool Registry (106 Planned Tools)
+# Toolora Tool Registry (109 Tools)
 
-**Phase 9 Summary:** `106` Available (100%) · `0` Partial · `0` Coming Soon · `12` Categories · **All 12 Suites Complete & Live (12 PDF + 12 Image + 15 Developer + 8 Data & Spreadsheet + 8 Business + 10 Calculators + 10 Text + 8 Design + 5 QR & Barcode + 5 Media + 5 Security + 8 Productivity)** (all 106 unique tools run 100% locally in the browser; legacy `/tools/sha-hash-generator` redirects cleanly to canonical #33 `/tools/hash-generator`, while slot #95 delivers the distinct **File Type & Signature Inspector**).
+**Phase 10–12 Summary:** `109` Available · `0` Partial · `0` Coming Soon · `12` Categories · **Advanced PDF Studio (#107)**, **Photo Editor Studio (#108)**, and **Media Studio (#109)** are available. PDF OCR downloads/caches language assets on first use; photo projects embed local image data; Media Studio uses browser-native codecs in an on-demand worker.
 
 | # | Category | Tool Name | Slug | Target Phase | Status |
 |---:|---|---|---|---:|---|
@@ -110,3 +110,6 @@
 | 104 | Productivity Tools | Calendar Generator | `calendar-generator` | Phase 8 | **Available** *(Single-month & 12-month printable calendars, Sunday/Monday start, ISO week numbers, custom event/holiday tags, Print & SVG export)* |
 | 105 | Productivity Tools | World Clock | `world-clock` | Phase 8 | **Available** *(Live multi-city IANA timezone clock via `Intl.DateTimeFormat`, 12/24h toggle, UTC offset, DST status & custom Meeting Time Planner)* |
 | 106 | Productivity Tools | Daily Planner | `daily-planner` | Phase 8 | **Available** *(Time-blocked tasks, priority tags, filters, print & validated JSON backup; session-only by default with explicit opt-in browser save & Clear)* |
+| 107 | PDF Tools | Advanced PDF Studio | `advanced-pdf-studio` | Phase 10 | **Available** *(Local viewer/search, text extraction/OCR, flattened annotations, text/image placement, AcroForm filling, side-by-side comparison, crop-box & metadata editing; OCR models downloaded on demand; crop is not redaction)* |
+| 108 | Image Tools | Photo Editor Studio | `photo-editor-studio` | Phase 11 | **Available** *(Fabric.js layers, text, shapes, freehand drawing, local filters, transforms, crop, social presets, local project JSON, PNG/JPEG/WebP export; raster input only)* |
+| 109 | Media Tools | Media Studio | `media-studio` | Phase 12 | **Available** *(Mediabunny worker; audio/video conversion, compression, trim, merge, mute, rotate, speed, audio extraction, GIF, frames, thumbnail, metadata; browser codec dependent; no subtitle extraction; re-encodes instead of stream copy)* |

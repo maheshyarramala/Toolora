@@ -16,6 +16,9 @@ const ACTIVE_PRODUCTIVITY_PRIVACY_NOTE =
 const ACTIVE_MEDIA_PRIVACY_NOTE =
   'Runs 100% locally in your browser using Web Audio, Canvas, MediaRecorder, and a local GIF89a Web Worker. Audio and video files never leave your device.';
 
+const ACTIVE_MEDIA_STUDIO_PRIVACY_NOTE =
+  'Runs on demand in a browser Web Worker using Mediabunny and browser codecs. Your media stays on this device and is never uploaded; results are created only when you explicitly download them.';
+
 const ACTIVE_SECURITY_PRIVACY_NOTE =
   'Runs 100% locally in your browser using native Web Crypto APIs and local header inspection. Passwords, keys, checksums, and files are never stored or transmitted.';
 
@@ -56,6 +59,9 @@ const DateCalculatorTool = lazy(() => import('../tools/productivity/DateCalculat
 const CalendarGeneratorTool = lazy(() => import('../tools/productivity/CalendarGeneratorTool'));
 const WorldClockTool = lazy(() => import('../tools/productivity/WorldClockTool'));
 const DailyPlannerTool = lazy(() => import('../tools/productivity/DailyPlannerTool'));
+const AdvancedPdfStudioTool = lazy(() => import('../tools/pdf/AdvancedPdfStudioTool'));
+const PhotoEditorStudioTool = lazy(() => import('../tools/image/PhotoEditorStudioTool'));
+const MediaStudioTool = lazy(() => import('../tools/media/MediaStudioTool'));
 
 // Phase 9 — Media Tools (#89–#93)
 const AudioConverterTool = lazy(() => import('../tools/media/AudioConverterTool'));
@@ -1439,5 +1445,144 @@ export const TOOLS_PART_B: ToolDefinition[] = [
     privacyNote: ACTIVE_PRODUCTIVITY_PRIVACY_NOTE,
     limitationsNote:
       'Session-only by default. Opt-in local storage keeps data only on this browser and device; export JSON if you want a portable backup.',
+  },
+  {
+    id: 'advanced-pdf-studio',
+    number: 107,
+    name: 'Advanced PDF Studio',
+    slug: 'advanced-pdf-studio',
+    category: 'pdf',
+    shortDescription: 'View, search, OCR, annotate, fill forms, compare, crop, and edit PDF metadata locally.',
+    description:
+      'A browser-local PDF workspace with page thumbnails, selectable-text search and extraction, scanned-page OCR, flattened annotations, image/text placement, AcroForm filling, side-by-side comparison, crop-box editing, metadata updates, and explicit export.',
+    keywords: ['advanced pdf studio', 'pdf editor', 'pdf ocr', 'scanned pdf text', 'pdf annotations', 'pdf forms', 'compare pdf'],
+    iconName: 'FileSearch',
+    status: 'available',
+    phase: 10,
+    processingMode: 'browser-local',
+    component: AdvancedPdfStudioTool,
+    seo: {
+      title: 'Advanced PDF Studio — OCR, Annotate & Fill PDFs | Toolora',
+      description: 'Search, OCR, annotate, compare and fill PDF forms in a private browser workspace. Files stay on your device.',
+    },
+    instructions: [
+      'Open a PDF up to 50 MB. Browse page thumbnails, search selectable text, or extract it to a text file.',
+      'Choose an OCR language to recognize scanned pages. OCR uses a local worker and downloads/caches language assets on first use.',
+      'Add flattened marks, text or images; fill supported AcroForm fields; crop a page or edit metadata.',
+      'Optionally open a second PDF for side-by-side comparison, then explicitly export your edited copy.',
+    ],
+    faqs: [
+      {
+        question: 'Are my PDF pages uploaded for OCR?',
+        answer: 'No. PDF pages are rendered locally and processed by Tesseract.js in a browser worker. The OCR worker, WebAssembly engine, and selected language data may be downloaded from their public distribution host; your document and extracted text are never sent there.',
+      },
+      {
+        question: 'Does OCR preserve the original document formatting?',
+        answer: 'No. OCR produces plain text from scanned page images and does not recreate the original layout, fonts, tables, or formatting.',
+      },
+      {
+        question: 'Are annotations editable after export?',
+        answer: 'Annotations, text, and added images are flattened into a page image layer in the exported PDF. They are not editable PDF annotation objects.',
+      },
+      {
+        question: 'Does cropping erase the hidden page content?',
+        answer: 'No. Cropping changes the PDF page crop box and hides content outside the visible area; it is not secure redaction.',
+      },
+    ],
+    privacyNote:
+      'PDFs are processed locally and are never uploaded. OCR fetches the worker, WebAssembly runtime, and selected language data on first use; the files and recognized text remain on this device.',
+    limitationsNote:
+      'OCR returns plain text and does not preserve formatting. Form support targets AcroForm fields; XFA/custom widgets may not be detected. Encryption must be removed with the existing unlock tool before editing. Annotations are flattened, crop boxes do not erase hidden content, and PDF page comparison is visual only.',
+  },
+  {
+    id: 'photo-editor-studio',
+    number: 108,
+    name: 'Photo Editor Studio',
+    slug: 'photo-editor-studio',
+    category: 'image',
+    shortDescription: 'Create layered photo edits with text, shapes, filters, crop, and local project files.',
+    description:
+      'Edit photos and screenshots in a browser-local canvas workspace with movable image layers, text, shapes, drawing, image adjustments, canvas presets, crop, undo/redo, and PNG/JPEG/WebP export.',
+    keywords: ['photo editor', 'image editor', 'layers', 'screenshot editor', 'image annotation', 'social media graphics'],
+    iconName: 'Image',
+    status: 'available',
+    phase: 11,
+    processingMode: 'browser-local',
+    component: PhotoEditorStudioTool,
+    seo: {
+      title: 'Photo Editor Studio — Free Layered Image Editor | Toolora',
+      description: 'Edit photos and screenshots locally with layers, text, shapes, filters, social presets, and PNG/JPEG/WebP export.',
+    },
+    instructions: [
+      'Drop, paste, or add local images to create image layers. SVG uploads are not supported in this editor.',
+      'Add and arrange text, shapes, drawings, overlays, and watermark text; use the properties panel for adjustments.',
+      'Choose a social canvas preset or custom dimensions, adjust filters, background, or crop, then export an image.',
+      'Save a portable project JSON file to reopen and continue editing later.',
+    ],
+    faqs: [
+      {
+        question: 'Are my images uploaded or saved to browser storage?',
+        answer: 'No. Images are processed in the browser and are not uploaded or written to localStorage. Save project downloads a local JSON file containing embedded image data so you can reopen it later.',
+      },
+      {
+        question: 'Can I edit a screenshot?',
+        answer: 'Yes. Paste an image from the clipboard or drag a screenshot file onto the canvas workspace.',
+      },
+      {
+        question: 'Does the editor support transparent exports?',
+        answer: 'Yes. Select Transparent background and export PNG or WebP. JPEG does not support transparency and is flattened against white.',
+      },
+    ],
+    privacyNote:
+      'Photo Editor Studio processes images locally in your browser. Images are never uploaded or saved to browser storage; project export embeds image data in a file you explicitly download.',
+    limitationsNote:
+      'SVG files are intentionally unsupported. Animated GIFs are edited and exported as a still image. Filter performance depends on browser WebGL support and device memory. Project JSON embeds images and may be large; projects are limited to 100 MB and 500 layers. Screenshot capture is not performed automatically; paste or import a screenshot.',
+  },
+  {
+    id: 'media-studio',
+    number: 109,
+    name: 'Media Studio',
+    slug: 'media-studio',
+    category: 'media',
+    shortDescription: 'Convert, trim, merge, transform, and inspect audio and video locally.',
+    description:
+      'A browser-local media workspace for audio and video conversion, compression, trimming, merging, mute, rotation, speed, audio extraction, GIFs, frame export, thumbnails, and metadata inspection.',
+    keywords: ['media studio', 'video converter', 'audio converter', 'video trimmer', 'audio trimmer', 'video merger', 'audio merger', 'video to gif'],
+    iconName: 'Film',
+    status: 'available',
+    phase: 12,
+    processingMode: 'browser-local',
+    component: MediaStudioTool,
+    seo: {
+      title: 'Media Studio — Local Audio & Video Tools | Toolora',
+      description: 'Convert, trim, merge, compress, and inspect media locally in your browser. Codec support varies by device.',
+    },
+    instructions: [
+      'Choose Audio or Video and select an operation. The processing engine loads only when you start a task.',
+      'Select one file, or choose multiple compatible files for merging. Inputs are limited to 100 MB audio / 200 MB video and 5 minutes per file; merge batches also have a combined size and duration limit.',
+      'Choose an output format and settings, then process locally. Re-encoded results are measured after completion; compression does not guarantee a smaller file.',
+      'Download the output explicitly. Original files are not changed.',
+    ],
+    faqs: [
+      {
+        question: 'Are my media files uploaded?',
+        answer: 'No. The selected files are decoded and encoded locally in a dedicated browser worker. No media content is sent to a server.',
+      },
+      {
+        question: 'Does every browser support every format?',
+        answer: 'No. Media Studio relies on codecs available in the current browser and operating system. An unsupported decode or encode is reported rather than silently changing the requested format.',
+      },
+      {
+        question: 'Can I extract embedded subtitles?',
+        answer: 'Not currently. The selected browser media engine does not expose subtitle tracks for extraction.',
+      },
+      {
+        question: 'Does merging copy the original streams?',
+        answer: 'No. Files are decoded and re-encoded to the selected output format. This can take time and may affect quality; it is not stream-copy merging.',
+      },
+    ],
+    privacyNote: ACTIVE_MEDIA_STUDIO_PRIVACY_NOTE,
+    limitationsNote:
+      'Mediabunny uses browser-native WebCodecs and codec support varies by browser/device. Processing is memory intensive and capped at 5 minutes per input and merge, 100 MB audio / 200 MB video per file and per merge batch, and 1280 pixels per side for video output. Embedded subtitle extraction is not supported. Output is re-encoded, not stream-copied; compression may produce larger files. MP3 encoding uses the separately licensed browser encoder.',
   },
 ];

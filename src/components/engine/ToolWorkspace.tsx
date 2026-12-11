@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CATEGORY_MAP } from '../../categories/categories';
 import { useToast } from '../../hooks/useToast';
-import { getRelatedTools, getStatusLabel } from '../../registry/toolRegistry';
+import { getRelatedTools, getStatusLabel, TOTAL_TOOLS_COUNT } from '../../registry/toolRegistry';
 import type {
   ProcessingError,
   ProcessingProgress,
@@ -145,7 +145,7 @@ export function ToolWorkspace({
                 </>
               )}
               <span aria-hidden="true">·</span>
-              <span>Tool #{tool.number} of 106</span>
+              <span>Tool #{tool.number} of {TOTAL_TOOLS_COUNT}</span>
             </div>
           </div>
         </div>

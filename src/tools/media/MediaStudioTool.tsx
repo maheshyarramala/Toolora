@@ -1,0 +1,543 @@
+import {
+  AudioLines,
+  Download,
+  FileAudio2,
+  FileVideo2,
+  Info,
+  LoaderCircle,
+  RotateCw,
+  Scissors,
+  Video,
+  X,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ToolWorkspace } from '../../components/engine/ToolWorkspace';
+import { useToast } from '../../hooks/useToast';
+import { formatFileSize, downloadBlob } from '../../services/fileService';
+import {
+  MEDIA_STUDIO_OPERATIONS,
+  runMediaStudioRequest,
+  validateMediaStudioRequest,
+  type MediaStudioKind,
+  type MediaStudioOperation,
+  type MediaStudioOptions,
+  type MediaStudioResult,
+} from '../../services/media/mediaStudioService';
+import type { ProcessingProgress } from '../../types/engine';
+import type { ToolWorkspaceProps } from '../../types/tool';
+
+const VIDEO_FORMATS = ['mp4', 'webm', 'mov', 'mkv'];
+const AUDIO_FORMATS = ['mp3', 'wav', 'flac', 'ogg', 'aac'];
+const MEDIA_ACCEPT = 'audio/*,video/*,.mkv,.flac,.aac,.mov,.m4v,.m4a';
+
+const inputClass =
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-orange-400 dark:focus:ring-orange-950';
+const labelClass = 'mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300';
+
+function isFormatSelectionNeeded(
+  kind: MediaStudioKind,
+  operation: MediaStudioOperation,
+): boolean {
+  return (
+    (kind === 'video' && ['convert', 'compress', 'trim', 'merge', 'mute', 'rotate', 'speed', 'extract-audio'].includes(operation)) ||
+    (kind === 'audio' && ['convert', 'compress', 'trim', 'merge', 'volume', 'speed', 'fade'].includes(operation))
+  );
+}
+
+function defaultFormat(kind: MediaStudioKind, operation: MediaStudioOperation): string {
+  if (operation === 'extract-audio' || operation === 'to-mp3') return 'mp3';
+  return kind === 'video' ? 'mp4' : 'mp3';
+}
+
+export default function MediaStudioTool({ tool }: ToolWorkspaceProps) {
+  const [kind, setKind] = useState<MediaStudioKind>('video');
+  const [operation, setOperation] = useState<MediaStudioOperation>('convert');
+  const [files, setFiles] = useState<File[]>([]);
+  const [options, setOptions] = useState<MediaStudioOptions>({
+    outputFormat: 'mp4',
+    quality: 'medium',
+    startSec: 0,
+    speed: 1,
+    volumePercent: 100,
+    rotation: 90,
+    fadeInSec: 1,
+    fadeOutSec: 1,
+    frameIntervalSec: 2,
+  });
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<ProcessingProgress | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [cancelled, setCancelled] = useState(false);
+  const [result, setResult] = useState<MediaStudioResult | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const { showToast } = useToast();
+
+  const operations = MEDIA_STUDIO_OPERATIONS[kind].filter(({ id }) => id !== 'subtitles');
+  const formatChoices = operation === 'extract-audio' ? AUDIO_FORMATS : kind === 'video' ? VIDEO_FORMATS : AUDIO_FORMATS;
+  const requiresFormat = isFormatSelectionNeeded(kind, operation) && operation !== 'to-wav' && operation !== 'to-mp3';
+  const requiresMultipleFiles = operation === 'merge';
+  const validationError = useMemo(
+    () => validateMediaStudioRequest({ kind, operation, files }),
+    [files, kind, operation],
+  );
+
+  useEffect(() => () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+  }, []);
+
+  const updateOptions = (patch: Partial<MediaStudioOptions>) => {
+    setOptions((current) => ({ ...current, ...patch }));
+    setResult(null);
+    setError(null);
+  };
+
+  const reset = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setFiles([]);
+    setBusy(false);
+    setProgress(null);
+    setError(null);
+    setCancelled(false);
+    setResult(null);
+  };
+
+  const handleKindChange = (nextKind: MediaStudioKind) => {
+    setKind(nextKind);
+    setOperation('convert');
+    setFiles([]);
+    setResult(null);
+    setError(null);
+    updateOptions({ outputFormat: defaultFormat(nextKind, 'convert') });
+  };
+
+  const handleOperationChange = (nextOperation: MediaStudioOperation) => {
+    setOperation(nextOperation);
+    setResult(null);
+    setError(null);
+    if (nextOperation === 'merge') setFiles([]);
+    updateOptions({ outputFormat: defaultFormat(kind, nextOperation) });
+  };
+
+  const handleProcess = async () => {
+    const invalid = validateMediaStudioRequest({ kind, operation, files });
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setBusy(true);
+    setCancelled(false);
+    setError(null);
+    setResult(null);
+    setProgress({ percent: 0, message: 'Starting local media processing...' });
+
+    try {
+      const processed = await runMediaStudioRequest(
+        { kind, operation, files, options },
+        {
+          signal: controller.signal,
+          onProgress: setProgress,
+        },
+      );
+      setResult(processed);
+      showToast({
+        title: 'Processing complete',
+        description: processed.outputs.length
+          ? `${processed.outputs.length} output${processed.outputs.length === 1 ? '' : 's'} ready to download.`
+          : 'Media metadata is ready.',
+        variant: 'success',
+      });
+    } catch (caught) {
+      if (abortRef.current !== controller) return;
+      if (controller.signal.aborted) {
+        setCancelled(true);
+      } else {
+        setError(caught instanceof Error ? caught.message : 'Media processing failed.');
+      }
+    } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setBusy(false);
+      }
+    }
+  };
+
+  const handleCancel = () => {
+    abortRef.current?.abort();
+    setCancelled(true);
+    setBusy(false);
+    setProgress(null);
+  };
+
+  const chooseFiles = (selected: FileList | null) => {
+    if (!selected) return;
+    const nextFiles = Array.from(selected);
+    setFiles(nextFiles);
+    setResult(null);
+    setError(null);
+    setCancelled(false);
+  };
+
+  const renderOperationOptions = () => (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {requiresFormat && (
+        <label>
+          <span className={labelClass}>Output format</span>
+          <select
+            className={inputClass}
+            aria-label="Output format"
+            value={options.outputFormat ?? defaultFormat(kind, operation)}
+            onChange={(event) => updateOptions({ outputFormat: event.target.value })}
+          >
+            {formatChoices.map((format) => (
+              <option key={format} value={format}>{format.toUpperCase()}</option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {['convert', 'compress', 'trim', 'merge', 'mute', 'rotate', 'speed', 'volume', 'fade', 'extract-audio'].includes(operation) &&
+        operation !== 'mute' && operation !== 'extract-audio' && (
+          <label>
+            <span className={labelClass}>Encoding quality</span>
+            <select
+              className={inputClass}
+              aria-label="Encoding quality"
+              value={options.quality ?? 'medium'}
+              onChange={(event) => updateOptions({ quality: event.target.value as MediaStudioOptions['quality'] })}
+            >
+              <option value="low">Smaller output (low)</option>
+              <option value="medium">Balanced</option>
+              <option value="high">Higher quality</option>
+            </select>
+          </label>
+        )}
+
+      {operation === 'trim' && (
+        <>
+          <label>
+            <span className={labelClass}>Start (seconds)</span>
+            <input
+              aria-label="Trim start seconds"
+              className={inputClass}
+              type="number"
+              min="0"
+              step="0.1"
+              value={options.startSec ?? 0}
+              onChange={(event) => updateOptions({ startSec: Number(event.target.value) })}
+            />
+          </label>
+          <label>
+            <span className={labelClass}>End (seconds)</span>
+            <input
+              aria-label="Trim end seconds"
+              className={inputClass}
+              type="number"
+              min="0.1"
+              step="0.1"
+                value={options.endSec ?? ''}
+                placeholder="Full duration"
+                onChange={(event) => updateOptions({ endSec: event.target.value === '' ? undefined : Number(event.target.value) })}
+            />
+          </label>
+        </>
+      )}
+
+      {operation === 'rotate' && (
+        <label>
+          <span className={labelClass}>Rotation</span>
+          <select
+            aria-label="Rotation"
+            className={inputClass}
+            value={options.rotation ?? 90}
+            onChange={(event) => updateOptions({ rotation: Number(event.target.value) as 90 | 180 | 270 })}
+          >
+            <option value={90}>90° clockwise</option>
+            <option value={180}>180°</option>
+            <option value={270}>270° clockwise</option>
+          </select>
+        </label>
+      )}
+
+      {operation === 'speed' && (
+        <label>
+          <span className={labelClass}>Playback speed</span>
+          <select
+            aria-label="Playback speed"
+            className={inputClass}
+            value={options.speed ?? 1}
+            onChange={(event) => updateOptions({ speed: Number(event.target.value) })}
+          >
+            {[0.5, 0.75, 1, 1.25, 1.5, 2].map((speed) => (
+              <option key={speed} value={speed}>{speed}×</option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {operation === 'volume' && (
+        <label>
+          <span className={labelClass}>Volume: {options.volumePercent ?? 100}%</span>
+          <input
+            aria-label="Volume percent"
+            className="w-full accent-orange-600"
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+            value={options.volumePercent ?? 100}
+            onChange={(event) => updateOptions({ volumePercent: Number(event.target.value) })}
+          />
+        </label>
+      )}
+
+      {operation === 'fade' && (
+        <>
+          <label>
+            <span className={labelClass}>Fade in (seconds)</span>
+            <input
+              aria-label="Fade in seconds"
+              className={inputClass}
+              type="number"
+              min="0"
+              max="30"
+              step="0.5"
+              value={options.fadeInSec ?? 0}
+              onChange={(event) => updateOptions({ fadeInSec: Number(event.target.value) })}
+            />
+          </label>
+          <label>
+            <span className={labelClass}>Fade out (seconds)</span>
+            <input
+              aria-label="Fade out seconds"
+              className={inputClass}
+              type="number"
+              min="0"
+              max="30"
+              step="0.5"
+              value={options.fadeOutSec ?? 0}
+              onChange={(event) => updateOptions({ fadeOutSec: Number(event.target.value) })}
+            />
+          </label>
+        </>
+      )}
+
+      {operation === 'frames' && (
+        <label>
+          <span className={labelClass}>Frame interval (seconds)</span>
+          <input
+            aria-label="Frame interval seconds"
+            className={inputClass}
+            type="number"
+            min="0.5"
+            max="60"
+            step="0.5"
+            value={options.frameIntervalSec ?? 2}
+            onChange={(event) => updateOptions({ frameIntervalSec: Number(event.target.value) })}
+          />
+        </label>
+      )}
+    </div>
+  );
+
+  return (
+    <ToolWorkspace
+      tool={tool}
+      workspaceOverride={
+        <div className="space-y-5">
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-950 sm:p-6">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Local Media Studio</h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                  Browser-native decoding and encoding. Your media stays on this device.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={reset}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-900"
+              >
+                Reset
+              </button>
+            </div>
+
+            <fieldset disabled={busy} className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.7fr)]">
+              <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    aria-pressed={kind === 'video'}
+                    onClick={() => handleKindChange('video')}
+                    className={`flex items-center gap-3 rounded-xl border p-4 text-left transition ${kind === 'video' ? 'border-orange-500 bg-orange-50 text-orange-900 dark:bg-orange-950/30 dark:text-orange-100' : 'border-slate-200 text-slate-700 dark:border-slate-800 dark:text-slate-300'}`}
+                  >
+                    <Video size={20} /><span><strong className="block text-sm">Video</strong><small>Convert, trim, merge, transform</small></span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={kind === 'audio'}
+                    onClick={() => handleKindChange('audio')}
+                    className={`flex items-center gap-3 rounded-xl border p-4 text-left transition ${kind === 'audio' ? 'border-orange-500 bg-orange-50 text-orange-900 dark:bg-orange-950/30 dark:text-orange-100' : 'border-slate-200 text-slate-700 dark:border-slate-800 dark:text-slate-300'}`}
+                  >
+                    <AudioLines size={20} /><span><strong className="block text-sm">Audio</strong><small>Convert, trim, merge, adjust</small></span>
+                  </button>
+                </div>
+
+                <label>
+                  <span className={labelClass}>Operation</span>
+                  <select
+                    aria-label="Media operation"
+                    className={inputClass}
+                    value={operation}
+                    onChange={(event) => handleOperationChange(event.target.value as MediaStudioOperation)}
+                  >
+                    {operations.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                  </select>
+                </label>
+
+                <label className="block rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-5 text-center transition hover:border-orange-400 dark:border-slate-700 dark:bg-slate-900/50">
+                  <input
+                    aria-label="Choose media files"
+                    className="sr-only"
+                    type="file"
+                    accept={MEDIA_ACCEPT}
+                    multiple={requiresMultipleFiles}
+                    onChange={(event) => chooseFiles(event.currentTarget.files)}
+                  />
+                  <span className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-white text-orange-600 shadow-sm dark:bg-slate-800 dark:text-orange-400">
+                    {kind === 'video' ? <FileVideo2 size={20} /> : <FileAudio2 size={20} />}
+                  </span>
+                  <span className="block text-sm font-semibold text-slate-900 dark:text-white">
+                    {requiresMultipleFiles ? 'Choose 2–5 media files' : 'Choose a media file'}
+                  </span>
+                  <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+                    {requiresMultipleFiles
+                      ? `2–5 files, ${kind === 'video' ? '200 MB video' : '100 MB audio'} combined`
+                      : `Up to ${kind === 'video' ? '200 MB per video' : '100 MB per audio file'}`} · codec support varies by browser
+                  </span>
+                </label>
+
+                {files.length > 0 && (
+                  <ul aria-label="Selected media files" className="divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+                    {files.map((file, index) => (
+                      <li key={`${file.name}-${file.lastModified}-${index}`} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                        <span className="min-w-0 truncate text-slate-800 dark:text-slate-200">{file.name}</span>
+                        <span className="shrink-0 text-xs text-slate-500">{formatFileSize(file.size)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <aside className="space-y-4 rounded-xl bg-slate-50 p-4 dark:bg-slate-900/60">
+                <h3 className="font-semibold text-slate-900 dark:text-white">Settings</h3>
+                {renderOperationOptions()}
+                <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs leading-relaxed text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200">
+                  <Info className="mb-1 inline" size={15} /> Codec availability depends on your browser and device. Unsupported formats are reported before export. Compression re-encodes media and may produce a larger file; output size is measured after processing.
+                </div>
+              </aside>
+            </fieldset>
+
+            {error && (
+              <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">
+                {error}
+              </div>
+            )}
+            {cancelled && !busy && (
+              <p role="status" className="mt-4 text-sm text-slate-600 dark:text-slate-300">Processing cancelled. Temporary worker resources were released.</p>
+            )}
+
+            {busy && (
+              <div className="mt-5 space-y-3 rounded-xl border border-orange-200 bg-orange-50/60 p-4 dark:border-orange-900 dark:bg-orange-950/20">
+                <div className="flex items-center justify-between gap-4">
+                  <p role="status" className="flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-100">
+                    <LoaderCircle className="animate-spin text-orange-600" size={17} />
+                    {progress?.message ?? 'Processing locally...'}
+                  </p>
+                  <button type="button" onClick={handleCancel} className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-medium dark:border-slate-700">
+                    <X size={14} /> Cancel
+                  </button>
+                </div>
+                <progress className="h-2 w-full accent-orange-600" max="100" value={progress?.percent ?? 0}>
+                  {progress?.percent ?? 0}%
+                </progress>
+                <p className="text-right text-xs text-slate-500">{Math.round(progress?.percent ?? 0)}%</p>
+              </div>
+            )}
+
+            <div className="mt-5 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => void handleProcess()}
+                disabled={busy || Boolean(validationError)}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {operation === 'metadata' ? <Info size={17} /> : operation === 'trim' ? <Scissors size={17} /> : operation === 'rotate' ? <RotateCw size={17} /> : <FileVideo2 size={17} />}
+                {operation === 'metadata' ? 'Read metadata' : 'Process locally'}
+              </button>
+              {validationError && files.length > 0 && (
+                <p className="self-center text-sm text-slate-500" role="status">{validationError}</p>
+              )}
+            </div>
+          </section>
+
+          {kind === 'video' && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+              Embedded subtitle extraction is not currently supported because the browser media engine does not expose subtitle tracks.
+            </div>
+          )}
+
+          {result && (
+            <section aria-label="Media processing results" className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm dark:border-emerald-900 dark:bg-slate-950 sm:p-6">
+              <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+                {result.metadata ? 'Media metadata' : 'Your outputs'}
+              </h3>
+              {result.metadata && (
+                <dl className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {result.metadata.map(({ label, value }) => (
+                    <div key={`${label}-${value}`} className="rounded-lg bg-slate-50 p-3 dark:bg-slate-900">
+                      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</dt>
+                      <dd className="mt-1 break-words text-sm text-slate-900 dark:text-slate-100">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {result.note && <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{result.note}</p>}
+              {result.outputs.length > 0 && (
+                <ul className="mt-4 space-y-2">
+                  {result.outputs.map((output, index) => (
+                    <li key={`${output.fileName}-${index}`} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-slate-900 dark:text-white">{output.fileName}</p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {formatFileSize(output.buffer.byteLength)}
+                          {files.length === 1 && operation === 'compress' ? ` · source ${formatFileSize(files[0].size)}` : ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => downloadBlob(new Blob([output.buffer], { type: output.mimeType }), output.fileName)}
+                        className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900"
+                      >
+                        <Download size={16} /> Download
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          <p className="px-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            Processing is local and starts only after you choose an operation. Embedded subtitle extraction is not supported. This browser engine re-encodes audio/video rather than stream-copying; original files are never modified. Large or long media can use substantial device memory, so processing is capped at 5 minutes per input and a 5-minute merge. Video exports are limited to 1280 pixels per side.
+          </p>
+        </div>
+      }
+    />
+  );
+}

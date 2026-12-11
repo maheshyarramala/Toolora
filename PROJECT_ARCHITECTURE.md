@@ -31,13 +31,13 @@ src/
   hooks/              # useTheme, useRecentTools, useToast, useProcessingLifecycle, useWorkerTask, useSinglePdfSource, useSingleImageSource, useHistoryState
   layouts/            # Header, Footer, MainLayout
   pages/              # Home, AllTools, Categories, Category, ToolDetail, Search, Info, 404
-  registry/           # Modular 106-tool registry (toolsPartA, toolsPartB, engineSpecs, toolRegistry)
+  registry/           # Modular 109-tool registry (toolsPartA, toolsPartB, engineSpecs, toolRegistry)
   routes/             # AppRouter mapping all routes cleanly (including canonical /tools/sha-hash-generator -> /tools/hash-generator redirect)
-  services/           # fileService, fileValidationService, pdf/ (4), image/ (9), developer/ (13), data/ (5), business/ (3), calculators/ (2), text/ (1), design/ (1), qr/ (1), media/ (4), security/ (3), productivity/ (1)
+  services/           # fileService, fileValidationService, pdf/ (4), image/ (9), developer/ (13), data/ (5), business/ (3), calculators/ (2), text/ (1), design/ (1), qr/ (1), media/ (5), security/ (3), productivity/ (1)
   tests/              # Vitest + React Testing Library test suite (26 files)
   tools/
-    pdf/              # Lazy-loaded Phase 3 PDF tools (12 functional utilities)
-    image/            # Lazy-loaded Phase 4 Image tools (12 functional utilities)
+    pdf/              # Lazy-loaded PDF suite including Advanced PDF Studio (13 functional utilities)
+    image/            # Lazy-loaded image tools including Phase 11 Photo Editor Studio
     developer/        # Lazy-loaded Phase 5 Developer tools (15 functional utilities)
     data/             # Lazy-loaded Phase 6 Data & Spreadsheet tools (8 functional utilities)
     business/         # Lazy-loaded Phase 7 Business tools (8 functional utilities)
@@ -45,15 +45,17 @@ src/
     text/             # Lazy-loaded Phase 7 Text tools (10 functional utilities)
     design/           # Lazy-loaded Phase 8 Design tools (8 functional utilities)
     qr/               # Lazy-loaded Phase 8 QR & Barcode tools (5 functional utilities)
-    media/            # Lazy-loaded Phase 9 Media tools (5 functional utilities)
+    media/            # Lazy-loaded Phase 9 Media tools and Phase 12 Media Studio
     security/         # Lazy-loaded Phase 9 Security tools (5 functional utilities)
     productivity/     # Lazy-loaded Phase 8 Productivity tools (8 functional utilities)
   types/              # tool.ts, engine.ts, and gifenc.d.ts TypeScript contracts
   utils/              # Safe localStorage persistence utilities
-  workers/            # workerClient, workerProtocol, regex.worker.ts (ReDoS timeout), diff.worker.ts (large diffs), gif.worker.ts (off-main-thread GIF89a quantization & LZW encoding)
+  workers/            # workerClient, workerProtocol, regex.worker.ts, diff.worker.ts, gif.worker.ts, mediaStudio.worker.ts
 ```
 
-*Lazy Loading & Worker Isolation:* `src/services/pdf/pdfJsService.ts` imports `pdfjs-dist/build/pdf.worker.min.mjs?url` so Vite bundles the PDF.js worker cleanly for both dev and static production builds. `src/services/image/imageBackgroundRemoval.ts` dynamically imports `@imgly/background-removal` on demand. `src/services/developer/codeFormatService.ts` dynamically imports `prettier/standalone` (+ `html`, `postcss`, `babel`, `estree` plugins) and `terser` on demand. `src/services/data/excelService.ts` dynamically imports patched SheetJS (`xlsx@0.20.3`) strictly when Excel Viewer or Excel to CSV is used. `src/services/business/businessPdfService.ts` dynamically imports `pdf-lib` on PDF export so business tool initial loads remain fast. Phase 8 QR/Barcode dependencies (`qrcode`, `jsqr`, `jsbarcode`) and Phase 9 GIF encoding (`gifenc` inside `gif.worker.ts`) are code-split inside their lazy-loaded route/worker chunks so they never inflate homepage or unrelated tool bundles. Regex evaluation (`regex.worker.ts`), large diffs (`diff.worker.ts`), and GIF89a quantization/LZW encoding (`gif.worker.ts`) execute in dedicated module Web Workers via `WorkerTaskRunner`.
+*Lazy Loading & Worker Isolation:* `src/services/pdf/pdfJsService.ts` imports `pdfjs-dist/build/pdf.worker.min.mjs?url` so Vite bundles the PDF.js worker cleanly for both dev and static production builds. `src/services/image/imageBackgroundRemoval.ts` dynamically imports `@imgly/background-removal` on demand. Photo Editor Studio uses lazy-loaded Fabric.js; its filtered image pixels are processed by `photoEditorFilter.worker.ts` with OffscreenCanvas where available. `src/services/developer/codeFormatService.ts` dynamically imports `prettier/standalone` (+ `html`, `postcss`, `babel`, `estree` plugins) and `terser` on demand. `src/services/data/excelService.ts` dynamically imports patched SheetJS (`xlsx@0.20.3`) strictly when Excel Viewer or Excel to CSV is used. `src/services/business/businessPdfService.ts` dynamically imports `pdf-lib` on PDF export so business tool initial loads remain fast. Phase 8 QR/Barcode dependencies (`qrcode`, `jsqr`, `jsbarcode`) and Phase 9 GIF encoding (`gifenc` inside `gif.worker.ts`) are code-split inside their lazy-loaded route/worker chunks so they never inflate homepage or unrelated tool bundles. Regex evaluation (`regex.worker.ts`), large diffs (`diff.worker.ts`), and GIF89a quantization/LZW encoding (`gif.worker.ts`) execute in dedicated module Web Workers via `WorkerTaskRunner`.
+
+Media Studio (#109) is registered as a lazy-loaded tool. Mediabunny and its MP3 encoder are imported only by `mediaStudio.worker.ts`, which is created only after the user starts a task; neither dependency is imported by the application entry point or homepage. Input and output buffers remain in worker/browser memory and are released when the task completes, is cancelled, or the route is unmounted. See [`docs/MEDIA_STUDIO.md`](./docs/MEDIA_STUDIO.md) for codec and memory constraints.
 
 ## How to Build a New Tool Using the Reusable Tool Engine
 

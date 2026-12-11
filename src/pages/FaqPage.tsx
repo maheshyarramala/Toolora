@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SeoHead } from '../components/seo/SeoHead';
 import { Breadcrumbs } from '../components/ui/Breadcrumbs';
+import { TOTAL_CATEGORIES_COUNT, TOTAL_TOOLS_COUNT } from '../registry/toolRegistry';
 
 const ALL_FAQS = [
   {
@@ -11,9 +12,9 @@ const ALL_FAQS = [
       'Yes. All tools on Toolora are planned to be 100% free with no subscription tiers, no premium locks, and no mandatory sign-up.',
   },
   {
-    question: 'Are all 106 tools across all 12 categories available now?',
+    question: `Are all ${TOTAL_TOOLS_COUNT} tools across all ${TOTAL_CATEGORIES_COUNT} categories available now?`,
     answer:
-      'Yes. All 106 unique tools across PDF, Image, Developer, Data & Spreadsheets, Business, Calculators, Text, Design, QR & Barcode, Media, Security, and Productivity are live and tested with zero Coming Soon placeholders remaining.',
+      `Yes. All ${TOTAL_TOOLS_COUNT} tools across PDF, Image, Developer, Data & Spreadsheets, Business, Calculators, Text, Design, QR & Barcode, Media, Security, and Productivity are available. Media codec compatibility varies by browser and device.`,
   },
   {
     question: 'Do I need to create an account to use Toolora?',

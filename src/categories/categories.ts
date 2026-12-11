@@ -8,7 +8,7 @@ export const CATEGORIES: CategoryDefinition[] = [
     slug: 'pdf',
     route: '/tools/pdf',
     description:
-      'Merge, split, compress, rotate, reorder, watermark, sign, and inspect PDF documents directly in your browser.',
+      'Merge, split, compress, rotate, reorder, watermark, sign, inspect, OCR, annotate, compare, and edit PDF documents directly in your browser.',
     iconName: 'FileText',
     accentClass: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50',
     plannedPhase: 'Phase 3',
@@ -25,14 +25,14 @@ export const CATEGORIES: CategoryDefinition[] = [
     slug: 'image',
     route: '/tools/image',
     description:
-      'Compress, resize, crop, convert, rotate, watermark, filter, and inspect images locally with zero server uploads.',
+      'Edit layered photo and screenshot projects, then compress, resize, crop, convert, rotate, watermark, filter, and inspect images locally with zero server uploads.',
     iconName: 'Image',
     accentClass: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50',
     plannedPhase: 'Phase 4',
     seo: {
       title: 'Free Online Image Tools — Compress, Resize & Convert | Toolora',
       description:
-        'Resize, compress, crop, convert formats, extract colors, and inspect image metadata directly inside your browser.',
+        'Edit layered photos, resize, compress, crop, convert formats, extract colors, and inspect image metadata directly inside your browser.',
     },
   },
   {
@@ -161,14 +161,14 @@ export const CATEGORIES: CategoryDefinition[] = [
     slug: 'media',
     route: '/tools/media',
     description:
-      'Convert and trim audio clips, trim or compress videos, and create GIFs using modern browser media APIs.',
+      'Convert, compress, trim, merge, transform, inspect, and extract frames from audio and video using browser-local processing.',
     iconName: 'Film',
     accentClass: 'text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/50',
     plannedPhase: 'Phase 9',
     seo: {
       title: 'Free Online Audio & Video Media Tools | Toolora',
       description:
-        'Trim audio and video, convert supported media formats, and create GIFs privately using client-side browser APIs.',
+        'Convert, trim, merge, compress, transform, and inspect media privately with browser-local audio and video tools.',
     },
   },
   {

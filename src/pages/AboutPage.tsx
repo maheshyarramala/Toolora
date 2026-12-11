@@ -5,7 +5,7 @@ import { Breadcrumbs } from '../components/ui/Breadcrumbs';
 import { TOTAL_CATEGORIES_COUNT, TOTAL_TOOLS_COUNT } from '../registry/toolRegistry';
 
 const ROADMAP_PHASES = [
-  { phase: 'Phase 1', title: 'Platform Foundation', status: 'Completed', detail: 'Branding, design system, light/dark themes, search, routing, SEO, and 106-tool registry.' },
+  { phase: 'Phase 1', title: 'Platform Foundation', status: 'Completed', detail: 'Branding, design system, light/dark themes, search, routing, SEO, and the initial tool registry.' },
   { phase: 'Phase 2', title: 'Reusable Tool Engine', status: 'Completed', detail: 'Shared file uploader, drag-and-drop, binary signature validation, processing lifecycle, ZIP downloads, Blob URL cleanup, and Web Worker pipeline.' },
   { phase: 'Phase 3', title: 'PDF Tools Suite', status: 'Completed', detail: '12 browser-local PDF utilities powered by pdf-lib, PDF.js, and JSZip.' },
   { phase: 'Phase 4', title: 'Image Tools Suite', status: 'Completed', detail: '12 local canvas & WebAssembly image utilities including compression, resizing, cropping, conversion, filters, color extraction, local background removal, EXIF metadata, and Base64.' },
@@ -14,7 +14,10 @@ const ROADMAP_PHASES = [
   { phase: 'Phase 7', title: 'Business, Calculators & Text', status: 'Completed', detail: '28 browser-local utilities: 8 Business document & PDF generators, 10 decimal-safe Financial & Date calculators, and 10 Unicode-safe Text tools.' },
   { phase: 'Phase 8', title: 'Design, QR & Productivity', status: 'Completed', detail: '21 browser-local utilities: 8 Design & CSS generators with WCAG contrast verification, 5 QR & Barcode tools (with opt-in local camera scanning), and 8 Productivity tools.' },
   { phase: 'Phase 9', title: 'Media & Security Suites', status: 'Completed', detail: 'Final 10 utilities: 5 browser-local Media tools (Web Audio, Canvas, MediaRecorder, GIF89a Worker) and 5 Web Crypto & binary inspection Security tools — completing all 106 unique tools.' },
-  { phase: 'Phase 10', title: 'Final QA & Deployment', status: 'Next', detail: 'End-to-end verification, security audit, Core Web Vitals tuning, and Cloudflare Pages launch.' },
+  { phase: 'Phase 10', title: 'Advanced PDF Studio', status: 'Completed', detail: 'Browser-local OCR, PDF preview, annotations, forms, comparison, cropping, and metadata editing.' },
+  { phase: 'Phase 11', title: 'Photo Editor Studio', status: 'Completed', detail: 'Layered browser-local photo editing with image, text, drawing, filter, project, and export workflows.' },
+  { phase: 'Phase 12', title: 'Media Studio', status: 'In Progress', detail: 'On-demand audio/video processing with browser codecs, worker-based conversion, trimming, merging, extraction, GIF, frame, and metadata workflows; cross-browser codec verification remains.' },
+  { phase: 'Phase 13', title: 'Final QA & Deployment', status: 'Next', detail: 'End-to-end verification, security audit, Core Web Vitals tuning, and Cloudflare Pages launch.' },
 ];
 
 export function AboutPage() {
@@ -22,7 +25,7 @@ export function AboutPage() {
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
       <SeoHead
         title="About Toolora — Free Privacy-First Online Tools"
-        description="Learn about Toolora's mission to build 106 genuinely functional, free, browser-based utilities with no accounts or paywalls."
+        description={`Learn about Toolora's ${TOTAL_TOOLS_COUNT} genuinely functional, free, browser-based utilities with no accounts or paywalls.`}
         canonicalPath="/about"
       />
 
@@ -43,7 +46,7 @@ export function AboutPage() {
             {TOTAL_TOOLS_COUNT}
           </p>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Planned everyday tools across {TOTAL_CATEGORIES_COUNT} categories
+            Available everyday tools across {TOTAL_CATEGORIES_COUNT} categories
           </p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/70">
