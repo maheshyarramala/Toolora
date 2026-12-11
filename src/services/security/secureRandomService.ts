@@ -142,8 +142,20 @@ function uniqueChars(chars: string): string {
 export function evaluatePasswordStrength(
   length: number,
   poolSize: number,
+  requiredSetSizes: number[] = [],
 ): PasswordStrengthReport {
-  const entropyBits = poolSize > 1 ? length * Math.log2(poolSize) : 0;
+  const guaranteedSizes = requiredSetSizes.slice(0, Math.min(length, requiredSetSizes.length));
+  const remainingPositions = Math.max(0, length - guaranteedSizes.length);
+  const validRequiredSizes = guaranteedSizes.filter((size) => Number.isFinite(size) && size > 0);
+  const requiredEntropy = validRequiredSizes.reduce((sum, size) => sum + Math.log2(size), 0);
+  const remainingEntropy = poolSize > 1 ? remainingPositions * Math.log2(poolSize) : 0;
+
+  // This is a conservative lower bound for the generator's output min-entropy.
+  // It counts each independently selected required-class character and each
+  // remaining full-pool character, but deliberately does not count the
+  // additional uncertainty introduced by the unbiased Fisher-Yates shuffle.
+  const entropyBits = requiredEntropy + remainingEntropy;
+
   let label: PasswordStrengthReport['label'];
   if (entropyBits < 45) {
     label = 'Weak';
@@ -155,11 +167,16 @@ export function evaluatePasswordStrength(
     label = 'Very Strong';
   }
 
+  const hasRequiredSets = guaranteedSizes.length > 0;
+  const assumptions = hasRequiredSets
+    ? `Conservative estimate: ${guaranteedSizes.map((size) => `log2(${size})`).join(' + ')}${remainingPositions > 0 ? ` + ${remainingPositions} × log2(${poolSize})` : ''} bits. It accounts for required character classes and remaining full-pool selections; it does not count extra uncertainty from the final unbiased shuffle.`
+    : `Assumes independent uniform selection from ${poolSize} unique characters across ${length} positions (${entropyBits.toFixed(1)} bits = ${length} × log2(${poolSize})).`;
+
   return {
     entropyBits,
     poolSize,
     label,
-    explanation: `Assumes independent uniform selection from ${poolSize} unique characters across ${length} positions (${entropyBits.toFixed(1)} bits = ${length} × log2(${poolSize})). True strength also depends on never reusing passwords across accounts.`,
+    explanation: `${assumptions} True strength also depends on never reusing passwords across accounts.`,
   };
 }
 
@@ -230,7 +247,11 @@ export function generateSecurePasswords(
 
   return {
     passwords,
-    strength: evaluatePasswordStrength(length, fullPool.length),
+    strength: evaluatePasswordStrength(
+      length,
+      fullPool.length,
+      activeSets.slice(0, Math.min(activeSets.length, length)).map((set) => set.length),
+    ),
   };
 }
 

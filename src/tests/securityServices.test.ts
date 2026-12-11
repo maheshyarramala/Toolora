@@ -93,6 +93,50 @@ describe('Phase 9 Security Services', () => {
       ).toThrow(/between 4 and 128/i);
     });
 
+    it('calculates a conservative entropy estimate for required character classes and remaining pool picks', () => {
+      const allClasses = evaluatePasswordStrength(24, 80, [24, 24, 8, 24]);
+      const expectedAllClasses = Math.log2(24) + Math.log2(24) + Math.log2(8) +
+        Math.log2(24) + 20 * Math.log2(80);
+      expect(allClasses.entropyBits).toBeCloseTo(expectedAllClasses, 10);
+      expect(allClasses.explanation).toMatch(/Conservative estimate/i);
+      expect(allClasses.explanation).toMatch(/does not count extra uncertainty/i);
+
+      const lettersOnly = evaluatePasswordStrength(16, 50, [26, 24]);
+      expect(lettersOnly.entropyBits).toBeCloseTo(Math.log2(26) + Math.log2(24) + 14 * Math.log2(50), 10);
+
+      const customSet = evaluatePasswordStrength(12, 8, [8]);
+      expect(customSet.entropyBits).toBeCloseTo(12 * Math.log2(8), 10);
+
+      const shortPassword = evaluatePasswordStrength(4, 80, [24, 24, 8, 24]);
+      // A four-character password has one required character from each class and no remaining pool picks.
+      expect(shortPassword.entropyBits).toBeCloseTo(
+        Math.log2(24) + Math.log2(24) + Math.log2(8) + Math.log2(24),
+        10,
+      );
+    });
+
+    it('uses the actual filtered class sizes when reporting generated password strength', () => {
+      const generated = generateSecurePasswords({
+        length: 24,
+        uppercase: true,
+        lowercase: true,
+        numbers: true,
+        symbols: true,
+        excludeAmbiguous: true,
+        count: 1,
+      });
+      const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.replace(/[0OI]/g, '');
+      const lower = 'abcdefghijklmnopqrstuvwxyz'.replace(/[ol]/g, '');
+      const numbers = '0123456789'.replace(/[01]/g, '');
+      const symbols = '!@#$%^&*()-_=+[]{}|;:,.<>?'.replace(/[|]/g, '');
+      const pool = new Set(upper + lower + numbers + symbols).size;
+      const expected = Math.log2(upper.length) + Math.log2(lower.length) +
+        Math.log2(numbers.length) + Math.log2(symbols.length) +
+        20 * Math.log2(pool);
+      expect(generated.strength.poolSize).toBe(pool);
+      expect(generated.strength.entropyBits).toBeCloseTo(expected, 10);
+    });
+
     it('fails explicitly if Web Crypto API is unavailable (never falls back to Math.random)', () => {
       const brokenCrypto = {} as Crypto;
       expect(() => randomUnbiasedInt(1, 10, brokenCrypto)).toThrow(/Web Crypto API/i);
