@@ -19,7 +19,7 @@ async function walk(directory) {
 
 const files = await walk(DIST);
 const rows = await Promise.all(files.map(async (file) => ({
-  file: path.relative(DIST, file).replaceAll('\\\\', '/'),
+  file: path.relative(DIST, file).replaceAll('\\', '/'),
   bytes: (await stat(file)).size,
 })));
 const total = rows.reduce((sum, row) => sum + row.bytes, 0);
