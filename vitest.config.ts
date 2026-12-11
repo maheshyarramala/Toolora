@@ -12,6 +12,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/tests/setup.ts'],
+    exclude: ['**/node_modules/**', '**/dist/**', '**/.{git,idea}/**', '**/coverage/**', '.github/playwright/**'],
     globals: true,
     css: false,
   },
