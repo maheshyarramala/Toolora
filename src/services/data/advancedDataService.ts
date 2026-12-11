@@ -88,12 +88,12 @@ export function filterDataset(dataset: AdvancedDataset, query: string, column = 
 }
 
 export function protectSpreadsheetCell(value: string) {
-  return /^[\\s\\u0000-\\u001f]*[=+@]/.test(value) || /^[\\s\\u0000-\\u001f]*-[^0-9.]/.test(value) ? `'${value}` : value;
+  return /^[\s\u0000-\u001f]*[=+@]/.test(value) || /^[\s\u0000-\u001f]*-[^0-9.]/.test(value) ? `'${value}` : value;
 }
 
 export function exportDatasetCsv(dataset: AdvancedDataset) {
   const safe = [dataset.headers, ...dataset.rows].map((row) => row.map(protectSpreadsheetCell));
-  return Papa.unparse(safe, { quotes: true, newline: '\\r\\n' });
+  return Papa.unparse(safe, { quotes: true, newline: '\r\n' });
 }
 
 export function exportDatasetSql(dataset: AdvancedDataset, tableName = 'imported_data') {
