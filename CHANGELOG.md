@@ -184,3 +184,12 @@ All notable changes to Toolora are documented in this file.
 - Per-route dynamic SEO (`SeoHead`), OpenGraph/Twitter tags, Schema.org JSON-LD, `public/robots.txt`, `public/sitemap.xml`, and Cloudflare Pages SPA `public/_redirects`.
 - Vitest + React Testing Library automated test suite and ESLint + TypeScript strict configuration.
 - Complete project documentation (`README.md`, `PROJECT_ARCHITECTURE.md`, `DEVELOPMENT_ROADMAP.md`, `TOOL_REGISTRY.md`, `TESTING_GUIDE.md`, `DEPLOYMENT_GUIDE.md`, `PRIVACY_AND_SECURITY.md`).
+
+
+## Phase 10 — Production Readiness (In Progress)
+
+- Replaced ESM-unsafe `__dirname` usage in Vite configuration with a stable `fileURLToPath(import.meta.url)` project-root calculation.
+- Added Cloudflare Pages baseline security response headers in `public/_headers`.
+- Added main-branch GitHub Actions quality gates for clean npm installation, unit/component tests, TypeScript, ESLint, production build, bundle-size reporting, and full/production dependency audit artifacts.
+- Updated deployment guidance to Node.js 22 and documented the manual HTTPS/browser release checklist.
+- Remaining: dependency advisory remediation/compatibility validation, full route sitemap, real-browser QA, accessibility/performance review, and deployment verification.
