@@ -2,11 +2,11 @@
 
 **Everything You Need. One Simple Toolkit.**
 
-Toolora is a free, privacy-first, browser-based online tools platform designed to cover 110 everyday utilities across 12 categories: PDF, Image, Developer, Data & Spreadsheets, Business, Calculators, Text, Design, QR & Barcode, Media, Security, and Productivity.
+Toolora is a free, privacy-first, browser-based online tools platform designed to cover 111 everyday utilities across 12 categories: PDF, Image, Developer, Data & Spreadsheets, Business, Calculators, Text, Design, QR & Barcode, Media, Security, and Productivity.
 
 ---
 
-## Current Status: 110 Tools Implemented Across 12 Categories — Phase 14 QA Implementation in Progress
+## Current Status: 111 Tools Across 12 Categories — Phase 15 Advanced Data Studio Beta Added
 
 - **Phase 1 (Completed):** Brand identity, design system, light/dark/system themes, responsive homepage, header & mobile drawer, footer, global search (`Ctrl/Cmd + K`), all 12 category pages, initial 106-tool registry, recently viewed tools (`localStorage`), SEO metadata, sitemap, robots.txt, and base tests.
 - **Phase 2 (Completed):** Reusable Tool Engine (`FileUploader`, `ProcessingStatusBar`, `OutputPanel`, `ToolWorkspace`), centralized `fileValidationService` with binary magic-byte signature verification, `fileService` with sanitized filenames, Blob URL lifecycle manager (`ObjectUrlManager`), multi-file ZIP packaging (`JSZip`), 8-state `useProcessingLifecycle` hook, reusable Web Worker runner (`workerClient`, `workerProtocol`, `useWorkerTask`), and full source ESLint linting.
@@ -65,10 +65,12 @@ The static bundle is generated in `dist/`.
 
 ## Documentation Index
 
+
+- **Phase 15 (Advanced Data Studio — Beta):** Adds CSV profiling/statistics, duplicate detection, pivot-style summaries, grouped bar charts, filtering/cleaning, safe CSV and SQL export, JSON formatting and JSON-to-XLSX, XML validation, Excel formula inspection and first-sheet comparison. SQLite file signature inspection is read-only; a WASM SQL query engine and full JSON/XML tree editors remain planned.
 - [`PROJECT_ARCHITECTURE.md`](./PROJECT_ARCHITECTURE.md) — Directory structure, routing, state, and how to add tools/categories.
 - [`DEVELOPMENT_ROADMAP.md`](./DEVELOPMENT_ROADMAP.md) — Product phases and delivery status.
 - [`docs/PHASE14_FINAL_QA.md`](./docs/PHASE14_FINAL_QA.md) — Browser QA, security headers, bundle budgets, and Cloudflare deployment configuration.
-- [`TOOL_REGISTRY.md`](./TOOL_REGISTRY.md) — Complete list of all 110 tools and status tracking.
+- [`TOOL_REGISTRY.md`](./TOOL_REGISTRY.md) — Complete list of all 111 tools and status tracking.
 - [`docs/PHOTO_EDITOR_STUDIO.md`](./docs/PHOTO_EDITOR_STUDIO.md) — Photo editor library choice, licensing, privacy, and limitations.
 - [`docs/MEDIA_STUDIO.md`](./docs/MEDIA_STUDIO.md) — Media Studio library licenses, codec limits, supported operations, and resource constraints.
 - [`TESTING_GUIDE.md`](./TESTING_GUIDE.md) — Testing strategy and commands.
