@@ -64,7 +64,7 @@ export function runReadOnlySql(database: SqlJsDatabase, sql: string) {
     if (char === "'" || char === '"' || char === '`' || char === '[') { quote = char === '[' ? ']' : char; continue; }
     if (char === ';' && statement.slice(index + 1).trim()) throw new Error('Run one SQL statement at a time.');
   }
-  const normalized = statement.replace(/;\\s*$/, '').trim();
+  const normalized = statement.replace(/;[ \\t\\r\\n]*$/, '').trim();
   if (!/^(SELECT|WITH|EXPLAIN|PRAGMA\s+(table_info|table_xinfo|index_list|index_info|foreign_key_list|integrity_check|quick_check|database_list|compile_options)\b)/i.test(normalized)) {
     throw new Error('Read-only mode permits SELECT, WITH, EXPLAIN, and approved inspection PRAGMAs only. INSERT, UPDATE, DELETE, schema changes, ATTACH, and writes are blocked.');
   }
