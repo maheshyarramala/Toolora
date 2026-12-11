@@ -26,7 +26,10 @@ export function evaluateAuditReport(report: AuditReport): {
   const allowedFindings: string[] = [];
   const unexpectedFindings: string[] = [];
 
-  if (names.length === 0 || report.metadata?.vulnerabilities?.total === 0) {
+  if (names.length === 0) {
+    if ((report.metadata?.vulnerabilities?.total ?? 0) > 0) {
+      unexpectedFindings.push('Audit metadata reports vulnerabilities but the findings list is empty.');
+    }
     return { allowedFindings, unexpectedFindings };
   }
 
