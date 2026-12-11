@@ -9,7 +9,7 @@ const advisory = {
 
 function report(vulnerabilities: Parameters<typeof evaluateAuditReport>[0]['vulnerabilities']) {
   return {
-    metadata: { vulnerabilities: { total: Object.keys(vulnerabilities).length } },
+    metadata: { vulnerabilities: { total: Object.keys(vulnerabilities ?? {}).length } },
     vulnerabilities,
   };
 }
