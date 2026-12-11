@@ -1641,7 +1641,7 @@ export const TOOLS_PART_B: ToolDefinition[] = [
     description: 'A browser-local workspace for CSV profiling, column statistics, duplicate detection, pivot-style grouping, filtering, cleaning, safe CSV/JSON/SQL exports, JSON/XML validation, Excel worksheet and formula metadata inspection, and SQLite file signature checks.',
     keywords: ['advanced data studio','csv profiler','csv statistics','csv pivot','csv duplicate finder','json editor','xml validator','sqlite viewer','excel comparison','sql export'],
     iconName: 'BarChart3',
-    status: 'available',
+    status: 'partial',
     phase: 15,
     processingMode: 'browser-local',
     component: AdvancedDataStudioTool,
@@ -1665,7 +1665,7 @@ export const TOOLS_PART_B: ToolDefinition[] = [
         answer: 'This initial release validates the SQLite file signature only. It does not execute SQL or modify database files.',
       },
     ],
-    limitationsNote: 'SQLite SQL query execution, full JSON/XML tree editing, interactive charts, Excel sheet comparison, and dedicated JSON-to-XLSX/XLSX-to-JSON exports are not included in this initial release.',
+    limitationsNote: 'SQLite SQL query execution and full interactive JSON/XML tree editing remain follow-up work. Excel comparison currently compares first-sheet row content only; it does not reconcile formatting, formulas, or multiple sheets. The CSV chart is a grouped-sum bar visualization.',
     privacyNote: ACTIVE_DATA_PRIVACY_NOTE,
   },
 
