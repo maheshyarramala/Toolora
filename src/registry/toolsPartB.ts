@@ -63,6 +63,7 @@ const AdvancedPdfStudioTool = lazy(() => import('../tools/pdf/AdvancedPdfStudioT
 const PhotoEditorStudioTool = lazy(() => import('../tools/image/PhotoEditorStudioTool'));
 const MediaStudioTool = lazy(() => import('../tools/media/MediaStudioTool'));
 const DocumentStudioTool = lazy(() => import('../tools/productivity/DocumentStudioTool'));
+const AdvancedDataStudioTool = lazy(() => import('../tools/data/AdvancedDataStudioTool'));
 
 // Phase 9 — Media Tools (#89–#93)
 const AudioConverterTool = lazy(() => import('../tools/media/AudioConverterTool'));
@@ -1629,4 +1630,43 @@ export const TOOLS_PART_B: ToolDefinition[] = [
     limitationsNote:
       'This version is a Markdown-based document editor, not a full word processor. DOCX import/export, embedded images, tracked changes, collaborative editing, and precise pagination are not supported. PDF output uses the browser print dialog.',
   },
+
+  {
+    id: 'advanced-data-studio',
+    number: 111,
+    name: 'Advanced Data Studio',
+    slug: 'advanced-data-studio',
+    category: 'data',
+    shortDescription: 'Profile, clean, deduplicate, pivot, inspect and safely export CSV, JSON, XML and Excel data.',
+    description: 'A browser-local workspace for CSV profiling, column statistics, duplicate detection, pivot-style grouping, filtering, cleaning, safe CSV/JSON/SQL exports, JSON/XML validation, Excel worksheet and formula metadata inspection, and SQLite file signature checks.',
+    keywords: ['advanced data studio','csv profiler','csv statistics','csv pivot','csv duplicate finder','json editor','xml validator','sqlite viewer','excel comparison','sql export'],
+    iconName: 'BarChart3',
+    status: 'available',
+    phase: 15,
+    processingMode: 'browser-local',
+    component: AdvancedDataStudioTool,
+    seo: {
+      title: 'Advanced Data Studio — Profile, Clean & Analyze Data | Toolora',
+      description: 'Analyze CSV, JSON, XML, Excel and SQLite files locally with profiling, duplicate detection, pivot summaries and safe exports.',
+    },
+    instructions: [
+      'Open a CSV, TSV, JSON, XML, Excel, or SQLite file. CSV is limited to 50 MB and 100,000 retained rows.',
+      'Use the profiler, pivot, duplicate, and clean panels to inspect tabular data.',
+      'Validate JSON/XML or inspect Excel worksheet and formula metadata.',
+      'Export cleaned data as formula-safe CSV, JSON, or SQL.',
+    ],
+    faqs: [
+      {
+        question: 'Are uploaded formulas or macros executed?',
+        answer: 'No. Spreadsheet formulas are inspected as text, VBA macros are not loaded, and uploaded JSON/XML is parsed as data only.',
+      },
+      {
+        question: 'Can I run SQL queries against SQLite files?',
+        answer: 'This initial release validates the SQLite file signature only. It does not execute SQL or modify database files.',
+      },
+    ],
+    limitationsNote: 'SQLite SQL query execution, full JSON/XML tree editing, interactive charts, Excel sheet comparison, and dedicated JSON-to-XLSX/XLSX-to-JSON exports are not included in this initial release.',
+    privacyNote: ACTIVE_DATA_PRIVACY_NOTE,
+  },
+
 ];
