@@ -16,4 +16,5 @@ Toolora is delivered through structured product phases to ensure every released 
 | **Phase 10** | **Advanced PDF Studio:** Local PDF OCR, annotations, form filling, comparison, cropping, and metadata editing. | Completed |
 | **Phase 11** | **Photo Editor Studio:** Layered browser-local image editing, filters, projects, and export. | Completed |
 | **Phase 12** | **Media Studio:** Lazy-loaded browser-local audio/video conversion, trimming, merging, transformations, and metadata; finish real-browser codec verification. | In Progress |
-| **Phase 13** | **Final QA, Security, Performance & Launch:** Full Playwright E2E coverage, accessibility audit, Core Web Vitals optimization, and Cloudflare Pages production verification. | Planned |
+| **Phase 13** | **Document Studio:** Browser-local Markdown document editor, templates, safe import/preview, HTML/Markdown/TXT export, and browser print-to-PDF. | Completed |
+| **Phase 14** | **Final QA, Security, Performance & Launch:** Full Playwright E2E coverage, accessibility audit, Core Web Vitals optimization, browser compatibility, and Cloudflare Pages production verification. | Planned |
