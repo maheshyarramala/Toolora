@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
-  testDir: './.github/playwright',
+  testDir: './playwright',
   testMatch: '**/*.spec.mjs',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
