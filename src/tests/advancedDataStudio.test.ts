@@ -26,8 +26,8 @@ describe('Advanced Data Studio services', () => {
     expect(csv).toContain("'+cmd");
     expect(csv).toContain('-4');
     expect(csv).toContain("'-cmd");
-    expect(protectSpreadsheetCell('\\t=1+1')).toBe("'\\t=1+1");
-    expect(protectSpreadsheetCell('\\r@SUM(1)')).toBe("'\\r@SUM(1)");
+    expect(protectSpreadsheetCell('\t=1+1')).toBe("'\\t=1+1");
+    expect(protectSpreadsheetCell('\r@SUM(1)')).toBe("'\\r@SUM(1)");
   });
   it('quotes SQL literals and sanitizes SQL table identifiers', () => {
     const sql = exportDatasetSql(normalizeDataset([['name'],["O'Brien"]]), 'bad table; DROP TABLE users');
