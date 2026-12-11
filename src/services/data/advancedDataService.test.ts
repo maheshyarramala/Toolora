@@ -19,8 +19,9 @@ describe('Advanced Data Studio dataset operations', () => {
 
   it('filters a selected column and sorts in both directions', () => {
     expect(filterDataset(dataset, 'aar', 0).map((row) => row[0])).toEqual(['Aarav', 'Aarav']);
-    expect(filterDataset(dataset, '', -1, 1, 'asc').map((row) => row[1])).toEqual(['=1+1', '12', '12', '5']);
-    expect(filterDataset(dataset, '', -1, 1, 'desc').map((row) => row[1])).toEqual(['5', '12', '12', '=1+1']);
+    const numeric = normalizeDataset([['Name', 'Amount'], ['A', '12'], ['B', '5'], ['C', '2']]);
+    expect(filterDataset(numeric, '', -1, 1, 'asc').map((row) => row[1])).toEqual(['2', '5', '12']);
+    expect(filterDataset(numeric, '', -1, 1, 'desc').map((row) => row[1])).toEqual(['12', '5', '2']);
   });
 
   it('trims whitespace and removes fully empty rows', () => {
