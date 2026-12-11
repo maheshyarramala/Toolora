@@ -6,7 +6,7 @@ Toolora is a free, privacy-first, browser-based online tools platform designed t
 
 ---
 
-## Current Status: 111 Tools Across 12 Categories — Phase 15 Advanced Data Studio Beta Added
+## Current Status: 111 Tools Across 12 Categories — Phase 15 Advanced Data Studio Implemented
 
 - **Phase 1 (Completed):** Brand identity, design system, light/dark/system themes, responsive homepage, header & mobile drawer, footer, global search (`Ctrl/Cmd + K`), all 12 category pages, initial 106-tool registry, recently viewed tools (`localStorage`), SEO metadata, sitemap, robots.txt, and base tests.
 - **Phase 2 (Completed):** Reusable Tool Engine (`FileUploader`, `ProcessingStatusBar`, `OutputPanel`, `ToolWorkspace`), centralized `fileValidationService` with binary magic-byte signature verification, `fileService` with sanitized filenames, Blob URL lifecycle manager (`ObjectUrlManager`), multi-file ZIP packaging (`JSZip`), 8-state `useProcessingLifecycle` hook, reusable Web Worker runner (`workerClient`, `workerProtocol`, `useWorkerTask`), and full source ESLint linting.
@@ -22,9 +22,9 @@ Toolora is a free, privacy-first, browser-based online tools platform designed t
 - **Phase 12 (Completed):** Media Studio (#109) adds on-demand browser-local audio/video conversion, compression, trimming, merging, mute, rotation, speed, audio extraction, GIFs, frame export, thumbnails, and metadata. Mediabunny uses browser-native codecs, so support varies by device; processing re-encodes and may produce larger output. Embedded subtitle extraction is not supported; real-browser codec verification remains on the deployment checklist.
 - **Phase 13 (Completed):** Document Studio (#110) provides browser-local Markdown writing and editing, formal letter/report/meeting/resume templates, safe HTML import and sanitized preview, text/Markdown/HTML export, typography/page-size controls, and browser print-to-PDF. DOCX editing is intentionally not claimed; documents are not uploaded or stored automatically.
 
-**Phase 14 (Implementation Added; CI Validation Pending):** Chromium browser smoke tests for homepage, tool directory, PDF Merger, and Document Studio; axe-core critical accessibility gate; production bundle budgets; Cloudflare Pages security/cache headers; and optional automated Pages deployment when repository credentials are configured. See [Phase 14 QA notes](./docs/PHASE14_FINAL_QA.md). Deployment is not claimed until Cloudflare reports a successful deployment.
+**Phase 14 (CI Verified; Deployment Pending):** Chromium browser smoke tests, axe-core critical accessibility gate, production bundle budgets, Cloudflare Pages security/cache headers, and optional automated Pages deployment. Production quality gates and Chromium browser QA passed in the latest verified run; Cloudflare deployment still requires repository credentials and a successful deployment run. See [Phase 14 QA notes](./docs/PHASE14_FINAL_QA.md).
 
-## Core Principles
+**Phase 15 (Advanced Data Studio — Implemented; CI verification running):** Advanced Data Studio (#111) now includes CSV profiling/statistics, pivot summaries and grouped charts, exact duplicate detection, whitespace cleaning, column filtering/sorting, bounded large-CSV preview, formula-safe CSV/JSON/SQL export, recursive editable JSON/XML trees, SQLite 3 table browsing and read-only SQL queries in a dedicated Web Worker (pinned sql.js WASM is fetched from cdnjs on first use), multi-sheet Excel comparison, formula source/cached-value inspection without execution, JSON-to-XLSX, and workbook-sheet/row JSON export. Limits: CSV/Excel/SQLite files up to 50 MiB; CSV up to 100,000 retained rows and 500 columns; SQLite query results capped at 1,000 displayed rows. SQLite remains read-only. See [Phase 15 implementation notes](./docs/ADVANCED_DATA_STUDIO.md).\n\n## Core Principles
 
 1. **100% Free** — No paywalls, no subscriptions, no mandatory accounts.
 2. **Privacy-First** — Browser-local processing by default so files stay on your device.
@@ -66,7 +66,7 @@ The static bundle is generated in `dist/`.
 ## Documentation Index
 
 
-- **Phase 15 (Advanced Data Studio — Beta):** Adds CSV profiling/statistics, duplicate detection, pivot-style summaries, grouped bar charts, filtering/cleaning, safe CSV and SQL export, JSON formatting and JSON-to-XLSX, XML validation, Excel formula inspection and first-sheet comparison. SQLite file signature inspection is read-only; a WASM SQL query engine and full JSON/XML tree editors remain planned.
+- **Phase 15 (Advanced Data Studio):** See the completed feature set and explicit safety limits above; SQLite query execution is read-only and uses a lazily loaded browser Web Worker.
 - [`PROJECT_ARCHITECTURE.md`](./PROJECT_ARCHITECTURE.md) — Directory structure, routing, state, and how to add tools/categories.
 - [`DEVELOPMENT_ROADMAP.md`](./DEVELOPMENT_ROADMAP.md) — Product phases and delivery status.
 - [`docs/PHASE14_FINAL_QA.md`](./docs/PHASE14_FINAL_QA.md) — Browser QA, security headers, bundle budgets, and Cloudflare deployment configuration.
