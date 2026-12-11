@@ -98,7 +98,6 @@ export async function openSqliteReadOnly(file: File): Promise<SqliteSession> {
   if (header !== 'SQLite format 3\u0000') throw new Error('This is not a valid SQLite 3 database file.');
   const workerUrl = URL.createObjectURL(new Blob([SQLITE_WORKER_SOURCE], { type: 'text/javascript' }));
   const worker = new Worker(workerUrl);
-  URL.revokeObjectURL(workerUrl);
   const session: SqliteSession = { worker, tables: [], pending: new Map(), nextId: 1 };
   worker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; tables?: string[]; result?: SqliteQueryResult; error?: string }>) => {
     const pending = session.pending.get(event.data.id);
@@ -114,8 +113,10 @@ export async function openSqliteReadOnly(file: File): Promise<SqliteSession> {
   try {
     const tables = await request<string[]>(session, 'open', { buffer }, [buffer]);
     session.tables = tables;
+    URL.revokeObjectURL(workerUrl);
     return session;
   } catch (error) {
+    URL.revokeObjectURL(workerUrl);
     worker.terminate();
     throw error;
   }
