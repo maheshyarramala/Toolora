@@ -76,6 +76,12 @@ jobs:
         continue-on-error: true
         run: npm audit --omit=dev --json > audit-production.json
 
+      - name: Enforce dependency audit policy
+        if: always()
+        run: |
+          npx tsx scripts/check-audit-policy.ts audit-full.json
+          npx tsx scripts/check-audit-policy.ts audit-production.json
+
       - name: Upload dependency audit reports
         if: always()
         uses: actions/upload-artifact@v4
