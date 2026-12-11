@@ -1,6 +1,6 @@
 # Toolora Tool Registry (111 Tools)
 
-**Phase 10–13 Summary:** `111` Available · `0` Partial · `0` Coming Soon · `12` Categories · **Advanced PDF Studio (#107)**, **Photo Editor Studio (#108)**, **Media Studio (#109)**, **Document Studio (#110)**, and **Advanced Data Studio (#111)** are available. PDF OCR downloads/caches language assets on first use; photo projects embed local image data; Media Studio uses browser-native codecs in an on-demand worker.
+**Phase 10–15 Summary:** `111` Available · `0` Partial · `0` Coming Soon · `12` Categories · **Advanced PDF Studio (#107)**, **Photo Editor Studio (#108)**, **Media Studio (#109)**, **Document Studio (#110)**, and **Advanced Data Studio (#111)** are available. PDF OCR downloads/caches language assets on first use; photo projects embed local image data; Media Studio uses browser-native codecs in an on-demand worker.
 
 | # | Category | Tool Name | Slug | Target Phase | Status |
 |---:|---|---|---|---:|---|
