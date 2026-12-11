@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanDataset, exportDatasetCsv, exportDatasetSql, findDuplicateRows, normalizeDataset, parseJsonSafely, profileDataset, validateXmlSafely } from '../services/data/advancedDataService';
+import { cleanDataset, exportDatasetCsv, exportDatasetSql, findDuplicateRows, normalizeDataset, parseJsonSafely, profileDataset, protectSpreadsheetCell, validateXmlSafely } from '../services/data/advancedDataService';
 
 describe('Advanced Data Studio services', () => {
   it('caps retained rows while reporting the original row count for large datasets', () => {
@@ -26,6 +26,8 @@ describe('Advanced Data Studio services', () => {
     expect(csv).toContain("'+cmd");
     expect(csv).toContain('-4');
     expect(csv).toContain("'-cmd");
+    expect(protectSpreadsheetCell('\\t=1+1')).toBe("'\\t=1+1");
+    expect(protectSpreadsheetCell('\\r@SUM(1)')).toBe("'\\r@SUM(1)");
   });
   it('quotes SQL literals and sanitizes SQL table identifiers', () => {
     const sql = exportDatasetSql(normalizeDataset([['name'],["O'Brien"]]), 'bad table; DROP TABLE users');
@@ -36,5 +38,6 @@ describe('Advanced Data Studio services', () => {
     expect(parseJsonSafely('{oops').ok).toBe(false);
     expect(parseJsonSafely('{"a":1}').ok).toBe(true);
     expect(validateXmlSafely('<root/>').ok).toBe(true);
+    expect(validateXmlSafely('<root>').ok).toBe(false);
   });
 });
