@@ -1,8 +1,9 @@
 const SQLJS_VERSION = '1.13.0';
 const SQLJS_BASE = `https://cdnjs.cloudflare.com/ajax/libs/sql.js/${SQLJS_VERSION}/`;
 
+type SqlJsStatement = { step: () => boolean; getColumnNames: () => string[]; getAsObject: () => Record<string, unknown>; free: () => void };
 type SqlJsDatabase = {
-  exec: (sql: string) => Array<{ columns: string[]; values: unknown[][] }>;
+  prepare: (sql: string) => SqlJsStatement;
   close: () => void;
 };
 type SqlJsModule = { Database: new (data?: Uint8Array) => SqlJsDatabase };
