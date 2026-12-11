@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TOOLS_REGISTRY } from '../registry/toolRegistry';
 
 const SITE_ORIGIN = 'https://toolora-online-tools.pages.dev';
 
 function readPublicAsset(name: string): string {
-  return readFileSync(new URL(`../../public/${name}`, import.meta.url), 'utf8');
+  return readFileSync(path.resolve(process.cwd(), 'public', name), 'utf8');
 }
 
 describe('Cloudflare Pages deployment assets', () => {
