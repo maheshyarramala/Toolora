@@ -108,8 +108,9 @@ describe('Phase 9 Security Services', () => {
       expect(customSet.entropyBits).toBeCloseTo(12 * Math.log2(8), 10);
 
       const shortPassword = evaluatePasswordStrength(4, 80, [24, 24, 8, 24]);
+      // A four-character password has one required character from each class and no remaining pool picks.
       expect(shortPassword.entropyBits).toBeCloseTo(
-        Math.log2(24) + Math.log2(24) + Math.log2(8) + Math.log2(80),
+        Math.log2(24) + Math.log2(24) + Math.log2(8) + Math.log2(24),
         10,
       );
     });
