@@ -56,3 +56,15 @@
   - **Safe File Header Inspection & Checksum Boundaries (#95, #96):** File Type & Signature Inspector reads strictly the first 256 bytes locally—never executing files or loading multi-gigabyte payloads—and prominently warns that header verification is **not** malware scanning. File Checksum Calculator reuses Toolora's shared Web Crypto `hashService` (`SHA-256`, `SHA-384`, `SHA-512`; up to 150 MB), intentionally excludes broken `MD5`/`SHA-1`, and clearly explains that matching checksums prove byte equality against a reference hash rather than file safety.
   - **Pure-JS HTML Entity Decoding & Encoding ≠ Encryption (#98):** Text Encoding / Decoding decodes HTML entities in pure JavaScript (never mounting untrusted text into `innerHTML`) and displays a prominent banner warning that Base64, URL, HTML entity, Unicode, and Hex encodings are reversible transformations—not encryption.
   - **Phase 9 Dependency Audit:** The sole new Phase 9 package (`gifenc@1.0.3`, MIT, zero dependencies) introduces **0** vulnerabilities. Both `npm audit` and `npm audit --omit=dev` report the exact same pre-existing upstream transitive chain from Phase 4 (`@imgly/background-removal@1.7.0` → `zod@3.25.76`, `GHSA-mrhx-c7xc-m3w5`, 2 high entries for parent + transitive leaf; upstream `@imgly/background-removal` remains at `1.7.0` with no newer release available).
+
+
+## Phase 10 Hosting-Side Security Headers
+
+Cloudflare Pages serves `public/_headers` as response-header configuration for static assets and SPA routes:
+
+- `X-Content-Type-Options: nosniff` prevents MIME-type sniffing.
+- `Referrer-Policy: strict-origin-when-cross-origin` limits referrer detail on cross-origin navigation.
+- `X-Frame-Options: DENY` prevents the site from being embedded in frames.
+- `Permissions-Policy` permits camera use only on the same origin (required for the QR scanner) and disables microphone and geolocation access.
+
+A restrictive Content Security Policy is intentionally not asserted yet: the application loads Google Fonts and the Background Removal model runtime/weights, and a CSP must be derived from verified production network requirements so it does not silently disable real tools. Add CSP only after the real-browser network and worker checks in the deployment checklist.
