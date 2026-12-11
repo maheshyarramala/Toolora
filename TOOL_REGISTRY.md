@@ -1,6 +1,6 @@
-# Toolora Tool Registry (109 Tools)
+# Toolora Tool Registry (110 Tools)
 
-**Phase 10–12 Summary:** `109` Available · `0` Partial · `0` Coming Soon · `12` Categories · **Advanced PDF Studio (#107)**, **Photo Editor Studio (#108)**, and **Media Studio (#109)** are available. PDF OCR downloads/caches language assets on first use; photo projects embed local image data; Media Studio uses browser-native codecs in an on-demand worker.
+**Phase 10–13 Summary:** `110` Available · `0` Partial · `0` Coming Soon · `12` Categories · **Advanced PDF Studio (#107)**, **Photo Editor Studio (#108)**, **Media Studio (#109)**, and **Document Studio (#110)** are available. PDF OCR downloads/caches language assets on first use; photo projects embed local image data; Media Studio uses browser-native codecs in an on-demand worker.
 
 | # | Category | Tool Name | Slug | Target Phase | Status |
 |---:|---|---|---|---:|---|
@@ -113,3 +113,5 @@
 | 107 | PDF Tools | Advanced PDF Studio | `advanced-pdf-studio` | Phase 10 | **Available** *(Local viewer/search, text extraction/OCR, flattened annotations, text/image placement, AcroForm filling, side-by-side comparison, crop-box & metadata editing; OCR models downloaded on demand; crop is not redaction)* |
 | 108 | Image Tools | Photo Editor Studio | `photo-editor-studio` | Phase 11 | **Available** *(Fabric.js layers, text, shapes, freehand drawing, local filters, transforms, crop, social presets, local project JSON, PNG/JPEG/WebP export; raster input only)* |
 | 109 | Media Tools | Media Studio | `media-studio` | Phase 12 | **Available** *(Mediabunny worker; audio/video conversion, compression, trim, merge, mute, rotate, speed, audio extraction, GIF, frames, thumbnail, metadata; browser codec dependent; no subtitle extraction; re-encodes instead of stream copy)* |
+
+| 110 | Productivity Tools | Document Studio | `document-studio` | Phase 13 | **Available** *(Markdown-based editor with letter/report/meeting/resume templates, safe text/Markdown/HTML import, sanitized preview, Markdown/TXT/HTML export, browser print-to-PDF; DOCX not supported)* |
