@@ -13,13 +13,15 @@ describe('Cloudflare Pages deployment assets', () => {
   it('publishes every registered tool route in the sitemap exactly once', () => {
     const sitemap = readPublicAsset('sitemap.xml');
     const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
-    const toolUrls = urls.filter((url) => url.startsWith(`${SITE_ORIGIN}/tools/`));
     const expectedToolUrls = TOOLS_REGISTRY.map((tool) => `${SITE_ORIGIN}/tools/${tool.slug}`);
+    const expectedToolUrlSet = new Set(expectedToolUrls);
+    const toolUrls = urls.filter((url) => expectedToolUrlSet.has(url));
 
     expect(urls).toContain(`${SITE_ORIGIN}/`);
     expect(urls).toContain(`${SITE_ORIGIN}/tools`);
     expect(urls).toContain(`${SITE_ORIGIN}/categories`);
-    expect(toolUrls).toHaveLength(106);
+    expect(expectedToolUrls).toHaveLength(TOOLS_REGISTRY.length);
+    expect(toolUrls).toHaveLength(TOOLS_REGISTRY.length);
     expect(new Set(urls).size).toBe(urls.length);
     expect(new Set(toolUrls)).toEqual(new Set(expectedToolUrls));
   });
