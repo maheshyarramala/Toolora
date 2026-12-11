@@ -40,7 +40,7 @@ export default function AdvancedDataStudioTool({ tool }: { tool: ToolDefinition 
           worker: true, skipEmptyLines: 'greedy', dynamicTyping: false,
           step: (result, parser) => {
             retained.push(result.data);
-            if (retained.length >= ADVANCED_CSV_MAX_ROWS + 1) {
+            if (retained.length >= ADVANCED_CSV_MAX_ROWS + 2) {
               stoppedAtLimit = true;
               parser.abort();
             }
