@@ -1640,7 +1640,7 @@ export const TOOLS_PART_B: ToolDefinition[] = [
     name: 'Advanced Data Studio',
     slug: 'advanced-data-studio',
     category: 'data',
-    shortDescription: 'Profile, clean, deduplicate, pivot, inspect and safely export CSV, JSON, XML and Excel data.',
+    shortDescription: 'Profile and transform CSV data, edit JSON/XML trees, query SQLite read-only, and compare Excel workbooks locally.',
     description: 'A browser-local data workspace with CSV profiling, pivot charts, duplicate detection, cleaning, column filtering/sorting, editable JSON/XML trees, SQLite table browsing and read-only SQL queries, multi-sheet Excel comparison, formula inspection, JSON/XLSX conversion, validation and safe exports.',
     keywords: ['advanced data studio','csv profiler','csv statistics','csv pivot','csv duplicate finder','csv cleaner','json tree editor','xml tree editor','sqlite viewer','sqlite query runner','excel comparison','excel formula inspector','json to excel','excel to json','sql export'],
     iconName: 'BarChart3',
