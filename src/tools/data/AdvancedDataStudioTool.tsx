@@ -33,11 +33,23 @@ export default function AdvancedDataStudioTool({ tool }: { tool: ToolDefinition 
     try {
       if (file.size > ADVANCED_CSV_MAX_BYTES) throw new Error('This CSV exceeds the 50 MB safety limit. Split it into smaller files.');
       // PapaParse's worker mode keeps parsing off the UI thread. Only a capped row window is retained.
-      const parsed = await new Promise<string[][]>((resolve, reject) => Papa.parse<string[]>(file, {
-        worker: true, skipEmptyLines: 'greedy', dynamicTyping: false,
-        complete: (result) => resolve(result.data.slice(0, ADVANCED_CSV_MAX_ROWS)),
-        error: (err) => reject(err),
-      }));
+      const parsed = await new Promise<string[][]>((resolve, reject) => {
+        const retained: string[][] = [];
+        let stoppedAtLimit = false;
+        Papa.parse<string[]>(file, {
+          worker: true, skipEmptyLines: 'greedy', dynamicTyping: false,
+          step: (result, parser) => {
+            retained.push(result.data);
+            if (retained.length >= ADVANCED_CSV_MAX_ROWS + 1) {
+              stoppedAtLimit = true;
+              parser.abort();
+            }
+          },
+          complete: () => resolve(retained),
+          error: (err) => reject(err),
+        });
+        void stoppedAtLimit;
+      });
       const next = normalizeDataset(parsed, ADVANCED_CSV_MAX_ROWS);
       if (!next.headers.length) throw new Error('No columns were detected in this file.');
       setDataset(next); setFileName(file.name); setQuery(''); setMode('profile');
@@ -70,8 +82,8 @@ export default function AdvancedDataStudioTool({ tool }: { tool: ToolDefinition 
     const name = file.name.toLowerCase();
     if (name.endsWith('.csv') || name.endsWith('.tsv') || name.endsWith('.txt')) void loadCsv(file);
     else if (name.endsWith('.xlsx') || name.endsWith('.xls')) void loadExcel(file);
-    else if (name.endsWith('.json')) { void file.text().then((text) => { setJsonText(text); setMode('json'); setFileName(file.name); }); }
-    else if (name.endsWith('.xml')) { void file.text().then((text) => { setXmlText(text); setMode('xml'); setFileName(file.name); }); }
+    else if (name.endsWith('.json')) { if (file.size > ADVANCED_CSV_MAX_BYTES) { setError('JSON file exceeds the 50 MB safety limit.'); return; } void file.text().then((text) => { setJsonText(text); setMode('json'); setFileName(file.name); }); }
+    else if (name.endsWith('.xml')) { if (file.size > ADVANCED_CSV_MAX_BYTES) { setError('XML file exceeds the 50 MB safety limit.'); return; } void file.text().then((text) => { setXmlText(text); setMode('xml'); setFileName(file.name); }); }
     else if (name.endsWith('.db') || name.endsWith('.sqlite') || name.endsWith('.sqlite3')) {
       void file.slice(0, 16).arrayBuffer().then((buffer) => {
         const header = new TextDecoder().decode(buffer);
