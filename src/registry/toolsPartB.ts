@@ -1653,10 +1653,11 @@ export const TOOLS_PART_B: ToolDefinition[] = [
       description: 'Analyze CSV, JSON, XML, Excel and SQLite files locally with profiling, duplicate detection, pivot summaries and safe exports.',
     },
     instructions: [
-      'Open a CSV, TSV, JSON, XML, Excel, or SQLite file. CSV is limited to 50 MB and 100,000 retained rows.',
-      'Use the profiler, pivot, duplicate, and clean panels to inspect tabular data.',
-      'Validate JSON/XML or inspect Excel worksheet and formula metadata.',
-      'Export cleaned data as formula-safe CSV, JSON, or SQL.',
+      'Open a CSV, TSV, JSON, XML, Excel, or SQLite file. CSV and workbook/database files are limited to 50 MB; CSV retains up to 100,000 rows and 500 columns.',
+      'Use the profiler, pivot charts, duplicate finder, column filters, sorting, and cleaner for tabular data.',
+      'Edit JSON/XML trees, inspect SQLite tables, and run read-only SQL queries in a dedicated worker.',
+      'Compare all Excel worksheets, inspect formula source/cached values without execution, and export workbook sheets or rows to JSON.',
+      'Export cleaned datasets as formula-safe CSV, JSON, SQL, or XLSX.',
     ],
     faqs: [
       {
