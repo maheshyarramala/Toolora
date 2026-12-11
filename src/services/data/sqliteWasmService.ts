@@ -51,8 +51,20 @@ export function runReadOnlySql(database: SqlJsDatabase, sql: string) {
   const statement = sql.trim();
   if (!statement) throw new Error('Enter a SQL query.');
   if (statement.length > 20_000) throw new Error('SQL queries are limited to 20,000 characters.');
-  if (statement.includes(';') && !statement.endsWith(';')) throw new Error('Run one SQL statement at a time.');
-  const normalized = statement.replace(/;\s*$/, '').trim();
+  // Reject statement chaining even when a trailing semicolon is present. Semicolons inside
+  // quoted strings/identifiers are not statement separators.
+  let quote = '';
+  for (let index = 0; index < statement.length; index += 1) {
+    const char = statement[index];
+    if (quote) {
+      if (char === quote && statement[index + 1] === quote) { index += 1; continue; }
+      if (char === quote) quote = '';
+      continue;
+    }
+    if (char === "'" || char === '"' || char === '`' || char === '[') { quote = char === '[' ? ']' : char; continue; }
+    if (char === ';' && statement.slice(index + 1).trim()) throw new Error('Run one SQL statement at a time.');
+  }
+  const normalized = statement.replace(/;\\s*$/, '').trim();
   if (!/^(SELECT|WITH|EXPLAIN|PRAGMA\s+(table_info|table_xinfo|index_list|index_info|foreign_key_list|integrity_check|quick_check|database_list|compile_options)\b)/i.test(normalized)) {
     throw new Error('Read-only mode permits SELECT, WITH, EXPLAIN, and approved inspection PRAGMAs only. INSERT, UPDATE, DELETE, schema changes, ATTACH, and writes are blocked.');
   }
