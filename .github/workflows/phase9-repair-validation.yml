@@ -1,0 +1,78 @@
+name: Phase 9 repair validation
+
+on:
+  push:
+    branches:
+      - fix/phase9-media-security-audit
+    paths:
+      - package.json
+      - src/services/security/secureRandomService.ts
+      - src/tests/securityServices.test.ts
+      - .github/workflows/phase9-repair-validation.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: phase9-repair-validation
+  cancel-in-progress: false
+
+jobs:
+  lockfile-and-quality-gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repair branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix/phase9-media-security-audit
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Regenerate lockfile from package.json
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Commit synchronized lockfile
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore(deps): synchronize npm lockfile"
+            git push origin HEAD:fix/phase9-media-security-audit
+          else
+            echo "package-lock.json is already synchronized."
+          fi
+
+      - name: Install exactly from lockfile
+        run: npm ci
+
+      - name: Run automated tests
+        run: npm run test
+
+      - name: Run TypeScript and ESLint
+        run: npm run lint
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Capture dependency audit reports
+        if: always()
+        run: |
+          npm audit --json > audit-full.json || true
+          npm audit --omit=dev --json > audit-production.json || true
+
+      - name: Upload dependency audit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase9-dependency-audit
+          path: |
+            audit-full.json
+            audit-production.json
+          if-no-files-found: ignore
