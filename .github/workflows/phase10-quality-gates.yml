@@ -1,0 +1,87 @@
+name: Phase 10 production quality gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase10-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Install, test, lint, build and audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run unit and component tests
+        run: npm run test
+
+      - name: Run TypeScript and ESLint
+        run: npm run lint
+
+      - name: Build production assets
+        run: npm run build
+
+      - name: Report generated bundle size
+        run: |
+          node --input-type=module <<'NODE'
+          import { readdir, stat } from 'node:fs/promises';
+          import path from 'node:path';
+          async function walk(dir) {
+            const entries = await readdir(dir, { withFileTypes: true });
+            const files = [];
+            for (const entry of entries) {
+              const full = path.join(dir, entry.name);
+              if (entry.isDirectory()) files.push(...await walk(full));
+              else files.push(full);
+            }
+            return files;
+          }
+          const files = await walk('dist');
+          const rows = await Promise.all(files.map(async (file) => ({
+            file: file.replaceAll('\\\\', '/'),
+            bytes: (await stat(file)).size,
+          })));
+          rows.sort((a, b) => b.bytes - a.bytes);
+          console.log('Total dist bytes:', rows.reduce((sum, row) => sum + row.bytes, 0));
+          console.table(rows.slice(0, 20));
+          NODE
+
+      - name: Capture full dependency audit
+        if: always()
+        continue-on-error: true
+        run: npm audit --json > audit-full.json
+
+      - name: Capture production dependency audit
+        if: always()
+        continue-on-error: true
+        run: npm audit --omit=dev --json > audit-production.json
+
+      - name: Upload dependency audit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase10-dependency-audit
+          path: |
+            audit-full.json
+            audit-production.json
+          if-no-files-found: ignore
