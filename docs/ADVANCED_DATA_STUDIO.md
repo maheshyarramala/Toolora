@@ -30,7 +30,7 @@ Advanced Data Studio (#111) extends the original Phase 6 data utilities without 
 
 ## Validation
 
-Automated tests cover the SQLite read-only SQL guard, chained-statement rejection, result limits, XML tree parsing, escaping, and rejection of entity declarations/invalid XML names. The repository CI workflows run TypeScript, ESLint, Vitest, production build/bundle budgets, and Chromium smoke/accessibility tests.
+Automated tests cover the SQLite read-only SQL guard and chained-statement rejection, CSV filtering/sorting and formula-safe exports, XML tree parsing, escaping, and rejection of entity declarations/invalid XML names. The SQLite worker stops after collecting 1,001 rows and displays at most 1,000. The repository CI workflows run TypeScript, ESLint, Vitest, production build/bundle budgets, and Chromium smoke/accessibility tests.
 
 ## Known limitations
 
