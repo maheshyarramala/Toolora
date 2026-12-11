@@ -18,16 +18,21 @@ Toolora builds into a pure static bundle compatible with Cloudflare Pages' free 
 - **Framework preset:** Vite
 - **Build command:** `npm run build`
 - **Build output directory:** `dist`
-- **Node.js version:** `20` (or higher)
+- **Node.js version:** `22` (set the Cloudflare Pages environment variable `NODE_VERSION` to `22`)
 - **SPA Routing Fallback:** Handled automatically by `public/_redirects` (`/* /index.html 200`), which Vite copies into `dist/_redirects`.
+- **Security headers:** `public/_headers` adds `nosniff`, a strict-origin referrer policy, clickjacking protection, and a Permissions Policy that allows camera access only on the same origin (needed by the QR scanner) while denying microphone and geolocation access.
+- **CI:** GitHub Actions runs `npm ci`, tests, TypeScript/ESLint, production build, bundle-size reporting, and full/production dependency audit snapshots on pushes and pull requests to `main`.
 - **Expected free domain format:** `https://toolora-online-tools.pages.dev` (depends on project name availability).
 
 No paid Cloudflare Workers, KV, R2, or external databases are required.
 
 ## 3. Production Smoke-Test Checklist
 
-Before announcing a live deployment, verify:
+Before announcing a live deployment, verify the following manually on the deployed HTTPS URL. CI passing is necessary but does not replace browser/device verification:
 - [ ] Homepage (`/`) loads with crisp typography, zero broken assets, and zero console errors.
+- [ ] Confirm response headers are present: `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, and `Permissions-Policy`.
+- [ ] Confirm the QR scanner can request camera permission and successfully scan over HTTPS; verify microphone and geolocation remain unavailable.
+- [ ] Verify the sitemap includes the home page, all 12 category pages, all 106 tool routes, and the information pages.
 - [ ] Direct URL navigation works on refresh for `/tools`, `/categories`, `/tools/pdf`, `/tools/design`, `/tools/qr`, `/tools/media`, `/tools/security`, `/tools/productivity`, `/tools/pdf-merger`, `/tools/color-picker`, `/tools/qr-code-scanner`, `/tools/audio-converter`, `/tools/video-to-gif`, `/tools/password-generator`, `/tools/file-signature-inspector`, `/tools/daily-planner`, `/about`, `/privacy`, `/terms`, `/contact`, and `/faq`, and `/tools/sha-hash-generator` redirects cleanly to `/tools/hash-generator`.
 - [ ] Global search (`Ctrl/Cmd + K`) and hero search return instant suggestions.
 - [ ] Light, Dark, and System themes switch cleanly with readable contrast.
