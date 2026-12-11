@@ -29,8 +29,8 @@ describe('Toolora Tool Registry & Categories', () => {
 
     const ids = new Set(TOOLS_REGISTRY.map((t) => t.id));
     const slugs = new Set(TOOLS_REGISTRY.map((t) => t.slug));
-    expect(ids.size).toBe(110);
-    expect(slugs.size).toBe(110);
+    expect(ids.size).toBe(111);
+    expect(slugs.size).toBe(111);
 
     TOOLS_REGISTRY.forEach((tool, idx) => {
       expect(tool.number).toBe(idx + 1);
@@ -64,11 +64,11 @@ describe('Toolora Tool Registry & Categories', () => {
 
   it('honestly reports tool statuses (111 available across all 12 suites; 0 coming-soon)', () => {
     const counts = getToolStatusCounts();
-    expect(counts.available).toBe(110);
+    expect(counts.available).toBe(111);
     expect(counts['coming-soon']).toBe(0);
 
     const availableTools = TOOLS_REGISTRY.filter((tool) => tool.status === 'available');
-    expect(availableTools).toHaveLength(110);
+    expect(availableTools).toHaveLength(111);
     expect(availableTools.every((tool) => Boolean(tool.component))).toBe(true);
 
     expect(availableTools.filter((tool) => tool.category === 'pdf')).toHaveLength(13);
