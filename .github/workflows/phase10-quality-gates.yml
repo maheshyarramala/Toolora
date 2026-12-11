@@ -41,6 +41,9 @@ jobs:
       - name: Build production assets
         run: npm run build
 
+      - name: Enforce production bundle budgets
+        run: node scripts/check-build-budget.mjs
+
       - name: Report generated bundle size
         run: |
           node --input-type=module <<'NODE'
