@@ -18,3 +18,10 @@ Toolora is delivered through structured product phases to ensure every released 
 | **Phase 12** | **Media Studio:** Lazy-loaded browser-local audio/video conversion, trimming, merging, transformations, and metadata; finish real-browser codec verification. | In Progress |
 | **Phase 13** | **Document Studio:** Browser-local Markdown document editor, templates, safe import/preview, HTML/Markdown/TXT export, and browser print-to-PDF. | Completed |
 | **Phase 14** | **Final QA, Security, Performance & Launch:** Chromium smoke E2E, critical axe-core homepage accessibility gate, production bundle budgets, Cloudflare Pages security/cache headers, and optional credential-gated deployment. Firefox/WebKit, full accessibility review, and real-user Core Web Vitals remain follow-up work. | Implementation Added — CI Validation Pending |
+
+
+## Phase 15 — Advanced Data Studio (initial implementation)
+
+Added a new Advanced Data Studio without replacing the existing Phase 6 data tools. The workspace includes CSV profiling and column statistics, exact duplicate detection/removal, pivot-style grouping, filtering and cleanup, formula-safe CSV export, JSON/SQL export, JSON formatting/validation, XML validation, and Excel worksheet/formula metadata inspection. CSV parsing uses PapaParse worker mode with a 50 MiB file cap and a 100,000-row retained-data cap. Formula and macro execution is disabled.
+
+**Known follow-up work:** SQLite WASM table browsing/query runner, full JSON/XML tree editing, interactive chart builder, Excel sheet comparison, and dedicated JSON-to-XLSX/XLSX-to-JSON exports are not complete in this initial implementation. See [docs/ADVANCED_DATA_STUDIO.md](docs/ADVANCED_DATA_STUDIO.md).
