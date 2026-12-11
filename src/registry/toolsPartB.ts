@@ -1641,8 +1641,8 @@ export const TOOLS_PART_B: ToolDefinition[] = [
     slug: 'advanced-data-studio',
     category: 'data',
     shortDescription: 'Profile, clean, deduplicate, pivot, inspect and safely export CSV, JSON, XML and Excel data.',
-    description: 'A browser-local workspace for CSV profiling, column statistics, duplicate detection, pivot-style grouping, filtering, cleaning, safe CSV/JSON/SQL exports, JSON/XML validation, Excel worksheet and formula metadata inspection, and SQLite file signature checks.',
-    keywords: ['advanced data studio','csv profiler','csv statistics','csv pivot','csv duplicate finder','json editor','xml validator','sqlite viewer','excel comparison','sql export'],
+    description: 'A browser-local data workspace with CSV profiling, pivot charts, duplicate detection, cleaning, column filtering/sorting, editable JSON/XML trees, SQLite table browsing and read-only SQL queries, multi-sheet Excel comparison, formula inspection, JSON/XLSX conversion, validation and safe exports.',
+    keywords: ['advanced data studio','csv profiler','csv statistics','csv pivot','csv duplicate finder','csv cleaner','json tree editor','xml tree editor','sqlite viewer','sqlite query runner','excel comparison','excel formula inspector','json to excel','excel to json','sql export'],
     iconName: 'BarChart3',
     status: 'available',
     phase: 15,
@@ -1665,10 +1665,10 @@ export const TOOLS_PART_B: ToolDefinition[] = [
       },
       {
         question: 'Can I run SQL queries against SQLite files?',
-        answer: 'This initial release validates the SQLite file signature only. It does not execute SQL or modify database files.',
+        answer: 'Yes. The browser loads a pinned SQLite WebAssembly engine on demand and supports read-only SELECT/WITH/EXPLAIN queries plus approved inspection PRAGMAs. Database files are not uploaded or modified; first use requires an internet connection to fetch the engine.',
       },
     ],
-    limitationsNote: 'SQLite SQL query execution and full interactive JSON/XML tree editing remain follow-up work. Excel comparison currently compares first-sheet row content only; it does not reconcile formatting, formulas, or multiple sheets. The CSV chart is a grouped-sum bar visualization.',
+    limitationsNote: 'SQLite is read-only and limited to 50 MB with 1,000 displayed result rows; its pinned WebAssembly runtime is fetched from cdnjs on first use. CSV is limited to 50 MB, 100,000 retained data rows, and 500 columns. Excel comparison covers sheet names, row values, and formula counts, not styles or advanced workbook objects. JSON/XML tree editors do not preserve XML comments, processing instructions, declarations, or mixed-content ordering.',
     privacyNote: ACTIVE_ADVANCED_DATA_PRIVACY_NOTE,
   },
 
