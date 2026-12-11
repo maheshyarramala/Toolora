@@ -23,7 +23,7 @@ const rows = await Promise.all(files.map(async (file) => ({
   bytes: (await stat(file)).size,
 })));
 const total = rows.reduce((sum, row) => sum + row.bytes, 0);
-const scripts = rows.filter((row) => /\\.js$/i.test(row.file));
+const scripts = rows.filter((row) => /\.js$/i.test(row.file));
 const oversizedScripts = scripts.filter((row) => row.bytes > MAX_SINGLE_JS_BYTES);
 const warnings = scripts.filter((row) => row.bytes > WARN_JS_BYTES);
 
