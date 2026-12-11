@@ -62,6 +62,7 @@ const DailyPlannerTool = lazy(() => import('../tools/productivity/DailyPlannerTo
 const AdvancedPdfStudioTool = lazy(() => import('../tools/pdf/AdvancedPdfStudioTool'));
 const PhotoEditorStudioTool = lazy(() => import('../tools/image/PhotoEditorStudioTool'));
 const MediaStudioTool = lazy(() => import('../tools/media/MediaStudioTool'));
+const DocumentStudioTool = lazy(() => import('../tools/productivity/DocumentStudioTool'));
 
 // Phase 9 — Media Tools (#89–#93)
 const AudioConverterTool = lazy(() => import('../tools/media/AudioConverterTool'));
@@ -1584,5 +1585,48 @@ export const TOOLS_PART_B: ToolDefinition[] = [
     privacyNote: ACTIVE_MEDIA_STUDIO_PRIVACY_NOTE,
     limitationsNote:
       'Mediabunny uses browser-native WebCodecs and codec support varies by browser/device. Processing is memory intensive and capped at 5 minutes per input and merge, 100 MB audio / 200 MB video per file and per merge batch, and 1280 pixels per side for video output. Embedded subtitle extraction is not supported. Output is re-encoded, not stream-copied; compression may produce larger files. MP3 encoding uses the separately licensed browser encoder.',
+  },
+  {
+    id: 'document-studio',
+    number: 110,
+    name: 'Document Studio',
+    slug: 'document-studio',
+    category: 'productivity',
+    shortDescription: 'Create, import, edit, preview, and export polished text documents locally.',
+    description:
+      'A browser-local writing workspace with formal letter, report, meeting notes, and resume templates; Markdown editing; sanitized live preview; text, Markdown, and HTML export; and browser print-to-PDF output.',
+    keywords: ['document studio', 'document editor', 'write document', 'markdown editor', 'letter template', 'report template', 'meeting notes', 'resume builder', 'text document'],
+    iconName: 'FileText',
+    status: 'available',
+    phase: 13,
+    processingMode: 'browser-local',
+    component: DocumentStudioTool,
+    seo: {
+      title: 'Document Studio — Create & Export Documents Free | Toolora',
+      description: 'Write and format letters, reports, meeting notes, and resumes with a private browser-local document editor.',
+    },
+    instructions: [
+      'Start with a blank document or choose a letter, report, meeting notes, or resume template.',
+      'Import a .txt, .md, .markdown, .html, or .htm file up to 5 MB, or write directly using Markdown syntax.',
+      'Edit the title, page size, font family, and font size while checking the live sanitized preview.',
+      'Export Markdown, plain text, or standalone HTML, or choose Print / Save PDF to use your browser print dialog.',
+    ],
+    faqs: [
+      {
+        question: 'Are my documents uploaded or saved automatically?',
+        answer: 'No. Editing, preview, import, and export run in your browser. Toolora does not upload your document or save it to localStorage.',
+      },
+      {
+        question: 'Can I create a PDF?',
+        answer: 'Yes. Choose Print / Save PDF and select Save as PDF in your browser print dialog. Page size and typography settings are applied to the print view.',
+      },
+      {
+        question: 'Can I open and save Microsoft Word DOCX files?',
+        answer: 'Not in this version. Import supports text, Markdown, and HTML; export supports Markdown, plain text, and HTML, plus browser print-to-PDF.',
+      },
+    ],
+    privacyNote: ACTIVE_PRODUCTIVITY_PRIVACY_NOTE,
+    limitationsNote:
+      'This version is a Markdown-based document editor, not a full word processor. DOCX import/export, embedded images, tracked changes, collaborative editing, and precise pagination are not supported. PDF output uses the browser print dialog.',
   },
 ];
