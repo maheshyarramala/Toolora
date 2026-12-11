@@ -109,7 +109,7 @@ export default function AdvancedDataStudioTool({ tool }: { tool: ToolDefinition 
       setBusy(true); setSqlError(''); setSqlResults([]);
       void openSqliteReadOnly(file).then((session) => {
         setSqliteDatabase(session); setSqliteTables(session.tables);
-        setSqliteSummary(`Opened SQLite 3 database in read-only workspace · ${tables.length} tables found.`);
+        setSqliteSummary(`Opened SQLite 3 database in read-only workspace · ${session.tables.length} tables found.`);
         setMode('sqlite'); setFileName(file.name);
       }).catch((err) => setError(err instanceof Error ? err.message : 'Unable to open SQLite database.'))
         .finally(() => setBusy(false));
