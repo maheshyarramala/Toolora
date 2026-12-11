@@ -7,7 +7,7 @@ const advisory = {
   range: '<4.6.6',
 };
 
-function report(vulnerabilities: Record<string, unknown>) {
+function report(vulnerabilities: Parameters<typeof evaluateAuditReport>[0]['vulnerabilities']) {
   return {
     metadata: { vulnerabilities: { total: Object.keys(vulnerabilities).length } },
     vulnerabilities,
