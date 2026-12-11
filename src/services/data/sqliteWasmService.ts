@@ -1,59 +1,67 @@
 const SQLJS_VERSION = '1.13.0';
 const SQLJS_BASE = `https://cdnjs.cloudflare.com/ajax/libs/sql.js/${SQLJS_VERSION}/`;
 
-type SqlJsStatement = { step: () => boolean; getColumnNames: () => string[]; getAsObject: () => Record<string, unknown>; free: () => void };
-type SqlJsDatabase = {
-  prepare: (sql: string) => SqlJsStatement;
-  close: () => void;
+export type SqliteQueryResult = Array<{
+  columns: string[];
+  rows: unknown[][];
+  truncated: boolean;
+  totalRows: number;
+}>;
+
+type PendingRequest = { resolve: (value: unknown) => void; reject: (reason: Error) => void };
+export type SqliteSession = {
+  worker: Worker;
+  tables: string[];
+  pending: Map<number, PendingRequest>;
+  nextId: number;
 };
-type SqlJsModule = { Database: new (data?: Uint8Array) => SqlJsDatabase };
-type SqlJsWindow = Window & { initSqlJs?: (options: { locateFile: (file: string) => string }) => Promise<SqlJsModule> };
 
-let sqlModulePromise: Promise<SqlJsModule> | null = null;
-
-async function loadSqlJs(): Promise<SqlJsModule> {
-  const target = window as SqlJsWindow;
-  if (!target.initSqlJs) {
-    await new Promise<void>((resolve, reject) => {
-      const existing = document.querySelector<HTMLScriptElement>('script[data-toolora-sqljs="1"]');
-      if (existing) {
-        existing.addEventListener('load', () => resolve(), { once: true });
-        existing.addEventListener('error', () => reject(new Error('Could not load the SQLite WebAssembly engine. Check your internet connection and retry.')), { once: true });
-        if (target.initSqlJs) resolve();
-        return;
+const SQLITE_WORKER_SOURCE = `
+let database = null;
+let SQL = null;
+const base = '${SQLJS_BASE}';
+self.onmessage = async (event) => {
+  const { id, type, buffer, sql } = event.data || {};
+  try {
+    if (type === 'open') {
+      importScripts(base + 'sql-wasm.js');
+      SQL = await self.initSqlJs({ locateFile: (file) => base + file });
+      database = new SQL.Database(new Uint8Array(buffer));
+      const found = database.exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
+      const tables = found[0]?.values.map((row) => String(row[0])) || [];
+      self.postMessage({ id, ok: true, tables });
+      return;
+    }
+    if (type === 'query') {
+      if (!database) throw new Error('Open a database first.');
+      const statement = database.prepare(sql);
+      try {
+        const columns = statement.getColumnNames();
+        const rows = [];
+        let totalRows = 0;
+        while (statement.step()) {
+          totalRows += 1;
+          if (rows.length < 1000) {
+            const record = statement.getAsObject();
+            rows.push(columns.map((column) => record[column] ?? null));
+          }
+          if (totalRows > 1000) break;
+        }
+        self.postMessage({ id, ok: true, result: [{ columns, rows, truncated: totalRows > 1000, totalRows }] });
+      } finally {
+        statement.free();
       }
-      const script = document.createElement('script');
-      script.src = `${SQLJS_BASE}sql-wasm.js`;
-      script.async = true;
-      script.dataset.tooloraSqljs = '1';
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error('Could not load the SQLite WebAssembly engine. Check your internet connection and retry.'));
-      document.head.appendChild(script);
-    });
+    }
+  } catch (error) {
+    self.postMessage({ id, ok: false, error: error instanceof Error ? error.message : 'SQLite operation failed.' });
   }
-  if (!target.initSqlJs) throw new Error('SQLite engine did not initialize.');
-  return target.initSqlJs({ locateFile: (file) => `${SQLJS_BASE}${file}` });
-}
+};
+`;
 
-export async function openSqliteReadOnly(file: File): Promise<{ database: SqlJsDatabase; tables: string[] }> {
-  if (file.size > 50 * 1024 * 1024) throw new Error('SQLite files are limited to 50 MB in this browser workspace.');
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const header = new TextDecoder().decode(bytes.slice(0, 16));
-  if (header !== 'SQLite format 3\u0000') throw new Error('This is not a valid SQLite 3 database file.');
-  sqlModulePromise ??= loadSqlJs();
-  const SQL = await sqlModulePromise;
-  const database = new SQL.Database(bytes);
-  const tablesResult = database.exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
-  const tables = tablesResult[0]?.values.map((row) => String(row[0])) ?? [];
-  return { database, tables };
-}
-
-export function runReadOnlySql(database: SqlJsDatabase, sql: string) {
+export function validateReadOnlySql(sql: string) {
   const statement = sql.trim();
   if (!statement) throw new Error('Enter a SQL query.');
   if (statement.length > 20_000) throw new Error('SQL queries are limited to 20,000 characters.');
-  // Reject statement chaining even when a trailing semicolon is present. Semicolons inside
-  // quoted strings/identifiers are not statement separators.
   let quote = '';
   for (let index = 0; index < statement.length; index += 1) {
     const char = statement[index];
@@ -72,28 +80,48 @@ export function runReadOnlySql(database: SqlJsDatabase, sql: string) {
   if (/\b(INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP|VACUUM|REINDEX|ATTACH|DETACH|BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)\b/i.test(normalized)) {
     throw new Error('Write or database-control statements are blocked in read-only mode.');
   }
-  const statementHandle = database.prepare(normalized);
+  return normalized;
+}
+
+function request<T>(session: SqliteSession, type: 'open' | 'query', payload: Record<string, unknown>, transfer: Transferable[] = []): Promise<T> {
+  const id = session.nextId++;
+  return new Promise<T>((resolve, reject) => {
+    session.pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
+    session.worker.postMessage({ id, type, ...payload }, transfer);
+  });
+}
+
+export async function openSqliteReadOnly(file: File): Promise<SqliteSession> {
+  if (file.size > 50 * 1024 * 1024) throw new Error('SQLite files are limited to 50 MB in this browser workspace.');
+  const buffer = await file.arrayBuffer();
+  const header = new TextDecoder().decode(buffer.slice(0, 16));
+  if (header !== 'SQLite format 3\u0000') throw new Error('This is not a valid SQLite 3 database file.');
+  const workerUrl = URL.createObjectURL(new Blob([SQLITE_WORKER_SOURCE], { type: 'text/javascript' }));
+  const worker = new Worker(workerUrl);
+  URL.revokeObjectURL(workerUrl);
+  const session: SqliteSession = { worker, tables: [], pending: new Map(), nextId: 1 };
+  worker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; tables?: string[]; result?: SqliteQueryResult; error?: string }>) => {
+    const pending = session.pending.get(event.data.id);
+    if (!pending) return;
+    session.pending.delete(event.data.id);
+    if (!event.data.ok) pending.reject(new Error(event.data.error || 'SQLite operation failed.'));
+    else pending.resolve(event.data.tables ?? event.data.result ?? []);
+  };
+  worker.onerror = () => {
+    for (const pending of session.pending.values()) pending.reject(new Error('SQLite worker stopped unexpectedly.'));
+    session.pending.clear();
+  };
   try {
-    const columns = statementHandle.getColumnNames();
-    const rows: unknown[][] = [];
-    let totalRows = 0;
-    while (statementHandle.step()) {
-      totalRows += 1;
-      if (rows.length < 1000) {
-        const record = statementHandle.getAsObject();
-        rows.push(columns.map((column) => record[column] ?? null));
-      }
-      if (totalRows > 1000) break;
-    }
-    return [{
-      columns,
-      rows,
-      truncated: totalRows > 1000,
-      totalRows,
-    }];
-  } finally {
-    statementHandle.free();
+    const tables = await request<string[]>(session, 'open', { buffer }, [buffer]);
+    session.tables = tables;
+    return session;
+  } catch (error) {
+    worker.terminate();
+    throw error;
   }
 }
 
-export type SqliteQueryResult = ReturnType<typeof runReadOnlySql>;
+export async function runReadOnlySql(session: SqliteSession, sql: string): Promise<SqliteQueryResult> {
+  const normalized = validateReadOnlySql(sql);
+  return request<SqliteQueryResult>(session, 'query', { sql: normalized });
+}
