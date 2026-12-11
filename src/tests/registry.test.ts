@@ -23,9 +23,9 @@ describe('Toolora Tool Registry & Categories', () => {
     expect(routes.size).toBe(12);
   });
 
-  it('registers 111 tools with unique IDs, slugs, and sequential numbers', () => {
-    expect(TOTAL_TOOLS_COUNT).toBe(111);
-    expect(TOOLS_REGISTRY).toHaveLength(111);
+  it('registers 112 tools with unique IDs, slugs, and sequential numbers', () => {
+    expect(TOTAL_TOOLS_COUNT).toBe(112);
+    expect(TOOLS_REGISTRY).toHaveLength(112);
 
     const ids = new Set(TOOLS_REGISTRY.map((t) => t.id));
     const slugs = new Set(TOOLS_REGISTRY.map((t) => t.slug));
@@ -45,7 +45,7 @@ describe('Toolora Tool Registry & Categories', () => {
     const expectedCounts: Record<string, number> = {
       pdf: 13,
       image: 13,
-      developer: 15,
+      developer: 16,
       data: 9,
       business: 8,
       calculators: 10,
@@ -62,7 +62,7 @@ describe('Toolora Tool Registry & Categories', () => {
     }
   });
 
-  it('honestly reports tool statuses (111 available across all 12 suites; 0 coming-soon)', () => {
+  it('honestly reports tool statuses (112 available across all 12 suites; 0 coming-soon)', () => {
     const counts = getToolStatusCounts();
     expect(counts.available).toBe(111);
     expect(counts['coming-soon']).toBe(0);
@@ -73,7 +73,7 @@ describe('Toolora Tool Registry & Categories', () => {
 
     expect(availableTools.filter((tool) => tool.category === 'pdf')).toHaveLength(13);
     expect(availableTools.filter((tool) => tool.category === 'image')).toHaveLength(13);
-    expect(availableTools.filter((tool) => tool.category === 'developer')).toHaveLength(15);
+    expect(availableTools.filter((tool) => tool.category === 'developer')).toHaveLength(16);
     expect(availableTools.filter((tool) => tool.category === 'data')).toHaveLength(9);
     expect(availableTools.filter((tool) => tool.category === 'business')).toHaveLength(8);
     expect(availableTools.filter((tool) => tool.category === 'calculators')).toHaveLength(10);
@@ -100,6 +100,7 @@ describe('Toolora Tool Registry & Categories', () => {
     expect(getToolBySlug('photo-editor-studio')?.component).toBeDefined();
     expect(getToolBySlug('media-studio')?.component).toBeDefined();
     expect(getToolBySlug('document-studio')?.component).toBeDefined();
+    expect(getToolBySlug('website-seo-studio')?.component).toBeDefined();
   });
 
   it('searches accurately by name, keyword, category, and description', () => {
