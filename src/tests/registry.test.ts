@@ -23,14 +23,14 @@ describe('Toolora Tool Registry & Categories', () => {
     expect(routes.size).toBe(12);
   });
 
-  it('registers 109 tools with unique IDs, slugs, and sequential numbers', () => {
+  it('registers 110 tools with unique IDs, slugs, and sequential numbers', () => {
     expect(TOTAL_TOOLS_COUNT).toBe(110);
     expect(TOOLS_REGISTRY).toHaveLength(110);
 
     const ids = new Set(TOOLS_REGISTRY.map((t) => t.id));
     const slugs = new Set(TOOLS_REGISTRY.map((t) => t.slug));
-    expect(ids.size).toBe(109);
-    expect(slugs.size).toBe(109);
+    expect(ids.size).toBe(110);
+    expect(slugs.size).toBe(110);
 
     TOOLS_REGISTRY.forEach((tool, idx) => {
       expect(tool.number).toBe(idx + 1);
@@ -62,7 +62,7 @@ describe('Toolora Tool Registry & Categories', () => {
     }
   });
 
-  it('honestly reports tool statuses (109 available across all 12 suites; 0 coming-soon)', () => {
+  it('honestly reports tool statuses (110 available across all 12 suites; 0 coming-soon)', () => {
     const counts = getToolStatusCounts();
     expect(counts.available).toBe(110);
     expect(counts['coming-soon']).toBe(0);
