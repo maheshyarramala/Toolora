@@ -2,11 +2,11 @@
 
 **Everything You Need. One Simple Toolkit.**
 
-Toolora is a free, privacy-first, browser-based online tools platform designed to cover 109 everyday utilities across 12 categories: PDF, Image, Developer, Data & Spreadsheets, Business, Calculators, Text, Design, QR & Barcode, Media, Security, and Productivity.
+Toolora is a free, privacy-first, browser-based online tools platform designed to cover 110 everyday utilities across 12 categories: PDF, Image, Developer, Data & Spreadsheets, Business, Calculators, Text, Design, QR & Barcode, Media, Security, and Productivity.
 
 ---
 
-## Current Status: Phase 10–12 In Progress — 109 Tools Implemented Across 12 Categories
+## Current Status: Phase 13 Completed — 110 Tools Implemented Across 12 Categories
 
 - **Phase 1 (Completed):** Brand identity, design system, light/dark/system themes, responsive homepage, header & mobile drawer, footer, global search (`Ctrl/Cmd + K`), all 12 category pages, initial 106-tool registry, recently viewed tools (`localStorage`), SEO metadata, sitemap, robots.txt, and base tests.
 - **Phase 2 (Completed):** Reusable Tool Engine (`FileUploader`, `ProcessingStatusBar`, `OutputPanel`, `ToolWorkspace`), centralized `fileValidationService` with binary magic-byte signature verification, `fileService` with sanitized filenames, Blob URL lifecycle manager (`ObjectUrlManager`), multi-file ZIP packaging (`JSZip`), 8-state `useProcessingLifecycle` hook, reusable Web Worker runner (`workerClient`, `workerProtocol`, `useWorkerTask`), and full source ESLint linting.
@@ -19,7 +19,10 @@ Toolora is a free, privacy-first, browser-based online tools platform designed t
 - **Phase 9 (Completed):** Complete 10-tool Media (#89–#93) & Security (#94–#98) Suites — Web Audio PCM WAV/MediaRecorder Audio Converter & Trimmer, Canvas + MediaRecorder Video Trimmer & Compressor with honest real-time re-encoding & codec capability disclosures, dedicated Web Worker GIF89a Video to GIF (`gifenc`, MIT, zero deps), Web Crypto CSPRNG Password & Secure Random Generators, magic-byte File Type & Signature Inspector (resolving duplicate SHA entry cleanly with `/tools/sha-hash-generator` redirecting to canonical `/tools/hash-generator`), NIST-verified File Checksum Calculator, and UTF-8-safe Text Encoding/Decoding Tool.
 - **Phase 10 (Completed):** Advanced PDF Studio (#107) provides local PDF search/text extraction, OCR, annotations, text/image placement, AcroForm fill, comparison, crop-box and metadata editing, thumbnails, and explicit export. OCR uses the Apache-2.0 Tesseract.js package and fetches/caches selected language assets; PDFs are never uploaded, and OCR does not preserve page formatting.
 - **Phase 11 (Completed):** Photo Editor Studio (#108) provides a Fabric.js layered image workspace with text, shapes, drawing, image overlays, transforms, filters, crop, social presets, undo/redo, local project JSON, and PNG/JPEG/WebP export. Raster files stay local; filtered pixel operations use a bundled OffscreenCanvas worker where supported. SVG inputs are intentionally excluded and project files embed images.
-- **Phase 12 (In Progress):** Media Studio (#109) adds on-demand browser-local audio/video conversion, compression, trimming, merging, mute, rotation, speed, audio extraction, GIFs, frame export, thumbnails, and metadata. Mediabunny uses browser-native codecs, so support varies by device; processing re-encodes and may produce larger output. Embedded subtitle extraction is not supported; real-browser codec verification remains on the deployment checklist.
+- **Phase 12 (Completed):** Media Studio (#109) adds on-demand browser-local audio/video conversion, compression, trimming, merging, mute, rotation, speed, audio extraction, GIFs, frame export, thumbnails, and metadata. Mediabunny uses browser-native codecs, so support varies by device; processing re-encodes and may produce larger output. Embedded subtitle extraction is not supported; real-browser codec verification remains on the deployment checklist.
+- **Phase 13 (Completed):** Document Studio (#110) provides browser-local Markdown writing and editing, formal letter/report/meeting/resume templates, safe HTML import and sanitized preview, text/Markdown/HTML export, typography/page-size controls, and browser print-to-PDF. DOCX editing is intentionally not claimed; documents are not uploaded or stored automatically.
+
+**Next:** Phase 14 final QA, browser compatibility, accessibility, performance, and Cloudflare Pages production verification.
 
 ## Core Principles
 
@@ -64,7 +67,7 @@ The static bundle is generated in `dist/`.
 
 - [`PROJECT_ARCHITECTURE.md`](./PROJECT_ARCHITECTURE.md) — Directory structure, routing, state, and how to add tools/categories.
 - [`DEVELOPMENT_ROADMAP.md`](./DEVELOPMENT_ROADMAP.md) — 10-phase delivery plan.
-- [`TOOL_REGISTRY.md`](./TOOL_REGISTRY.md) — Complete list of all 109 tools and status tracking.
+- [`TOOL_REGISTRY.md`](./TOOL_REGISTRY.md) — Complete list of all 110 tools and status tracking.
 - [`docs/PHOTO_EDITOR_STUDIO.md`](./docs/PHOTO_EDITOR_STUDIO.md) — Photo editor library choice, licensing, privacy, and limitations.
 - [`docs/MEDIA_STUDIO.md`](./docs/MEDIA_STUDIO.md) — Media Studio library licenses, codec limits, supported operations, and resource constraints.
 - [`TESTING_GUIDE.md`](./TESTING_GUIDE.md) — Testing strategy and commands.
