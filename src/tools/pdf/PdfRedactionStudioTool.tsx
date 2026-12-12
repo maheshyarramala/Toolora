@@ -68,7 +68,7 @@ export default function PdfRedactionStudioTool({ tool }: { tool: ToolDefinition 
     void lifecycle.startProcessing(async ({ reportProgress, signal }) => {
       const result = await createRedactedPdf(bytes, marked, dpi, reportProgress, signal);
       setPreviewBytes(result.bytes); setPreviewPages(result.pageCount);
-      return [createBlobOutput(result.bytes, {
+      return [createBlobOutput(new Uint8Array(result.bytes), {
         label: 'Securely redacted PDF', fileName: name.replace(/\.pdf$/i, '') + '-redacted.pdf',
         mimeType: 'application/pdf', kind: 'file',
         metadata: { 'Pages flattened': result.pageCount, 'Redaction areas applied': result.redactionCount, 'Render quality': `${result.dpi} DPI (maximum 20 megapixels per page)`, 'Output content': 'Raster-only pages; selectable text and interactive objects removed' },
