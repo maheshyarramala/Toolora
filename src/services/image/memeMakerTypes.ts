@@ -152,6 +152,7 @@ export interface MemeTextLayer {
   maxWidth: number;
   fontFamily: string;
   fontSize: number; // px on 1080-scale canvas
+  rotation?: number; // degrees, clockwise
   fontWeight: '400' | '600' | '700' | '800';
   italic: boolean;
   align: 'left' | 'center' | 'right';
