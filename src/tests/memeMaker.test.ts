@@ -258,10 +258,24 @@ describe('Meme Maker Services, Fonts, Templates & Renderer', () => {
       { id: 'pixel-phone', mode: 'pixelate', x: 0.55, y: 0.5, w: 0.2, h: 0.12, intensity: 5 },
     ];
     const ctx = createMock2dContext();
+    const sourceCtx = createMock2dContext();
+    const sourceCanvas = {
+      width: 0,
+      height: 0,
+      getContext: vi.fn(() => sourceCtx),
+    } as unknown as HTMLCanvasElement;
+    const createElement = vi.spyOn(document, 'createElement').mockImplementation(((tagName: string) => {
+      if (tagName.toLowerCase() === 'canvas') return sourceCanvas;
+      return document.createElementNS('http://www.w3.org/1999/xhtml', tagName) as unknown as HTMLElement;
+    }) as typeof document.createElement);
     const canvas = { width: 0, height: 0, getContext: vi.fn(() => ctx) } as unknown as HTMLCanvasElement;
+    Object.defineProperty(ctx, 'canvas', { configurable: true, value: canvas });
     await renderMemeDocumentToCanvas(canvas, doc, { showPlaceholders: true });
+    expect(createElement).toHaveBeenCalledWith('canvas');
+    expect(sourceCtx.drawImage).toHaveBeenCalled();
     expect(ctx.drawImage).toHaveBeenCalled();
     expect(ctx.fillRect).toHaveBeenCalled();
+    createElement.mockRestore();
   });
 
   it('renders rotated text with a rotated hit box and visible resize/rotation handles', async () => {
