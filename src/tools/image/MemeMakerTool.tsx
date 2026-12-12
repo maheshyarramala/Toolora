@@ -29,6 +29,7 @@ import { downloadBlob, formatFileSize, sanitizeFilename } from '../../services/f
 import { ensureMemeMakerFontsLoaded } from '../../services/image/memeFonts';
 import {
   MEME_SOCIAL_SIZES,
+  getOriginalMemeCanvasDimensions,
   type CollageLayoutId,
   type MemeBadgeLayer,
   type MemeBrandKit,
@@ -618,6 +619,30 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
 
   const handleChangeSize = useCallback(
     (sizeId: MemeSocialSizeId) => {
+      if (sizeId === 'original') {
+        mutateDoc((prev) => {
+          const source = prev.slots.find(
+            (slot) =>
+              (slot.imageDataUrl || slot.videoObjectUrl) &&
+              (slot.naturalWidth ?? 0) > 0 &&
+              (slot.naturalHeight ?? 0) > 0,
+          );
+          if (!source) return prev;
+          const dimensions = getOriginalMemeCanvasDimensions(
+            source.naturalWidth ?? 0,
+            source.naturalHeight ?? 0,
+          );
+          if (!dimensions) return prev;
+          return {
+            ...prev,
+            sizeId: 'original',
+            width: dimensions.width,
+            height: dimensions.height,
+          };
+        }, true);
+        return;
+      }
+
       const found = MEME_SOCIAL_SIZES.find((s) => s.id === sizeId);
       if (!found) return;
       mutateDoc(
@@ -1885,6 +1910,17 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
             onChange={(e) => handleChangeSize(e.target.value as MemeSocialSizeId)}
             className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           >
+            <option
+              value="original"
+              disabled={!doc.slots.some(
+                (slot) =>
+                  (slot.imageDataUrl || slot.videoObjectUrl) &&
+                  (slot.naturalWidth ?? 0) > 0 &&
+                  (slot.naturalHeight ?? 0) > 0,
+              )}
+            >
+              Original photo ratio
+            </option>
             {MEME_SOCIAL_SIZES.map((size) => (
               <option key={size.id} value={size.id}>
                 {size.label} ({size.width}×{size.height})
