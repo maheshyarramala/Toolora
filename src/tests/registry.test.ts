@@ -23,14 +23,14 @@ describe('Toolora Tool Registry & Categories', () => {
     expect(routes.size).toBe(12);
   });
 
-  it('registers 112 tools with unique IDs, slugs, and sequential numbers', () => {
-    expect(TOTAL_TOOLS_COUNT).toBe(112);
-    expect(TOOLS_REGISTRY).toHaveLength(112);
+  it('registers 113 tools with unique IDs, slugs, and sequential numbers', () => {
+    expect(TOTAL_TOOLS_COUNT).toBe(113);
+    expect(TOOLS_REGISTRY).toHaveLength(113);
 
     const ids = new Set(TOOLS_REGISTRY.map((t) => t.id));
     const slugs = new Set(TOOLS_REGISTRY.map((t) => t.slug));
-    expect(ids.size).toBe(112);
-    expect(slugs.size).toBe(112);
+    expect(ids.size).toBe(113);
+    expect(slugs.size).toBe(113);
 
     TOOLS_REGISTRY.forEach((tool, idx) => {
       expect(tool.number).toBe(idx + 1);
@@ -43,7 +43,7 @@ describe('Toolora Tool Registry & Categories', () => {
 
   it('matches the planned per-category tool counts', () => {
     const expectedCounts: Record<string, number> = {
-      pdf: 13,
+      pdf: 14,
       image: 13,
       developer: 16,
       data: 9,
@@ -62,16 +62,16 @@ describe('Toolora Tool Registry & Categories', () => {
     }
   });
 
-  it('honestly reports tool statuses (112 available across all 12 suites; 0 coming-soon)', () => {
+  it('honestly reports tool statuses (113 available across all 12 suites; 0 coming-soon)', () => {
     const counts = getToolStatusCounts();
-    expect(counts.available).toBe(112);
+    expect(counts.available).toBe(113);
     expect(counts['coming-soon']).toBe(0);
 
     const availableTools = TOOLS_REGISTRY.filter((tool) => tool.status === 'available');
-    expect(availableTools).toHaveLength(112);
+    expect(availableTools).toHaveLength(113);
     expect(availableTools.every((tool) => Boolean(tool.component))).toBe(true);
 
-    expect(availableTools.filter((tool) => tool.category === 'pdf')).toHaveLength(13);
+    expect(availableTools.filter((tool) => tool.category === 'pdf')).toHaveLength(14);
     expect(availableTools.filter((tool) => tool.category === 'image')).toHaveLength(13);
     expect(availableTools.filter((tool) => tool.category === 'developer')).toHaveLength(16);
     expect(availableTools.filter((tool) => tool.category === 'data')).toHaveLength(9);
