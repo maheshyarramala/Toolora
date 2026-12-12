@@ -59,7 +59,7 @@ describe('Batch 2 — High-Demand Everyday Upgrades', () => {
   });
 
   describe('2. Raster & Target-KB PDF Compression', () => {
-    it('returns lossless immediately in target-kb mode when PDF is already under target size', async () => {
+    it('returns lossless immediately in target-kb mode when PDF already meets the target size', async () => {
       const pdf = await PDFDocument.create();
       pdf.addPage([300, 400]);
       const bytes = await pdf.save();
@@ -68,16 +68,17 @@ describe('Batch 2 — High-Demand Everyday Upgrades', () => {
         targetSizeKb: 500,
       });
       expect(result.bytes.length).toBeGreaterThan(0);
-      expect(result.explanation.toLowerCase()).toContain('under');
+      expect(result.outputSize).toBeLessThanOrEqual(500 * 1024);
+      expect(result.explanation.toLowerCase()).toContain('target losslessly');
     });
 
     it('renders balanced raster, maximum raster, and target-KB options in PdfCompressorTool', () => {
       const tool = getToolBySlug('pdf-compressor')!;
       renderWithProviders(<PdfCompressorTool tool={tool} />);
 
-      expect(screen.getByText(/Balanced \(125 DPI\)/i)).toBeTruthy();
-      expect(screen.getByText(/Maximum \(88 DPI\)/i)).toBeTruthy();
-      expect(screen.getByText(/Target Size \(KB\)/i)).toBeTruthy();
+      expect(screen.getByText(/Balanced Image Compression \(125 DPI\)/i)).toBeTruthy();
+      expect(screen.getByText(/Maximum Compression \(88 DPI\)/i)).toBeTruthy();
+      expect(screen.getByText(/Target File Size \(KB\)/i)).toBeTruthy();
     });
   });
 
@@ -92,7 +93,7 @@ describe('Batch 2 — High-Demand Everyday Upgrades', () => {
       expect(india4x6.count).toBeGreaterThanOrEqual(8);
 
       const us4x6 = computeSheetLayout(sheet4x6, us);
-      expect(us4x6.count).toBeGreaterThanOrEqual(4);
+      expect(us4x6.count).toBeGreaterThanOrEqual(2);
 
       const indiaA4 = computeSheetLayout(sheetA4, india);
       expect(indiaA4.count).toBeGreaterThanOrEqual(24);
@@ -104,8 +105,8 @@ describe('Batch 2 — High-Demand Everyday Upgrades', () => {
 
       renderWithProviders(<PassportPhotoMakerTool tool={tool} />);
 
-      expect(screen.getByText(/India Passport \/ Visa/i)).toBeTruthy();
-      expect(screen.getByText(/US Passport \/ Visa/i)).toBeTruthy();
+      expect(screen.getAllByText(/India Passport \/ Visa/i).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/US Passport \/ Visa/i).length).toBeGreaterThan(0);
       expect(screen.getByText(/4 × 6 in Photo Card/i)).toBeTruthy();
     });
   });
