@@ -2329,7 +2329,12 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
           </div>
 
           <p className="border-t border-slate-200 bg-slate-50 px-3 py-2 text-center text-[11px] text-slate-500 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-400">
-            Select a text layer: drag inside to move, the bottom-right handle to resize, or the top handle to rotate. These handles are editor-only and won’t appear in your export.
+            {mode === 'photo'
+              ? drawingTool === 'select'
+                ? 'Choose Pen, Arrow, Circle, Rectangle or Highlighter, then draw directly on the canvas with touch or mouse. Select mode moves text and overlays.'
+                : `Draw with ${drawingTool}; use one finger or mouse. Change color and thickness in the toolbar. Use Undo to remove the last mark.`
+              : 'Video mode: drag overlays to reposition them. Drawing tools are available in Photo mode.'}
+            {mode === 'photo' && drawingTool === 'select' && ' Text: drag inside to move, bottom-right handle to resize, top handle to rotate.'}
           </p>
 
           {/* Video Mode Playback Timeline, Trim & Audio Bar */}
