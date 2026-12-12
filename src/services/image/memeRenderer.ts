@@ -696,6 +696,11 @@ function drawTextLayer(
         ? centerX + maxBoxW / 2 - boxW
         : centerX - boxW / 2;
   const boxTop = centerY - boxH / 2;
+  const boxCenterX = anchorLeft + boxW / 2;
+  const rotation = ((layer.rotation ?? 0) * Math.PI) / 180;
+  ctx.translate(boxCenterX, centerY);
+  ctx.rotate(rotation);
+  ctx.translate(-boxCenterX, -centerY);
 
   if (layer.backgroundColor && layer.backgroundColor !== 'transparent') {
     drawRoundedRectPath(ctx, anchorLeft, boxTop, boxW, boxH, layer.backgroundRadius * scaleFactor);
@@ -765,13 +770,17 @@ function drawTextLayer(
 
   ctx.restore();
 
+  const absCos = Math.abs(Math.cos(rotation));
+  const absSin = Math.abs(Math.sin(rotation));
+  const rotatedW = boxW * absCos + boxH * absSin;
+  const rotatedH = boxW * absSin + boxH * absCos;
   return {
     kind: 'text',
     id: layer.id,
-    x: anchorLeft / doc.width,
-    y: boxTop / doc.height,
-    w: boxW / doc.width,
-    h: boxH / doc.height,
+    x: (boxCenterX - rotatedW / 2) / doc.width,
+    y: (centerY - rotatedH / 2) / doc.height,
+    w: rotatedW / doc.width,
+    h: rotatedH / doc.height,
   };
 }
 
@@ -971,6 +980,28 @@ function drawSelectionOutline(
   ctx.lineWidth = Math.max(3, doc.width * 0.0035);
   ctx.setLineDash([10, 6]);
   ctx.strokeRect(x - 4, y - 4, w + 8, h + 8);
+  if (target.kind === 'text') {
+    const handleRadius = Math.max(10, doc.width * 0.009);
+    const resizeX = x + w;
+    const resizeY = y + h;
+    const rotateX = x + w / 2;
+    const rotateY = y - Math.max(28, doc.width * 0.035);
+    ctx.setLineDash([]);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = Math.max(3, doc.width * 0.003);
+    ctx.beginPath();
+    ctx.moveTo(rotateX, y);
+    ctx.lineTo(rotateX, rotateY);
+    ctx.stroke();
+    for (const [hx, hy] of [[resizeX, resizeY], [rotateX, rotateY]]) {
+      ctx.beginPath();
+      ctx.arc(hx, hy, handleRadius, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#0284c7';
+      ctx.stroke();
+    }
+  }
   ctx.restore();
 }
 
