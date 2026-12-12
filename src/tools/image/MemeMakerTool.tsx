@@ -368,7 +368,6 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     const timeout = window.setTimeout(() => {
       void saveMemeRecovery(doc).then((saved) => {
         setAutoSaveStatus(saved ? 'saved' : 'error');
-        if (saved) setRecoverySnapshot({ savedAt: new Date().toISOString(), state: doc });
       });
     }, 800);
     return () => window.clearTimeout(timeout);
