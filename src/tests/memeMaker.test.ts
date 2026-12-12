@@ -8,7 +8,11 @@ import {
   ensureMemeMakerFontsLoaded,
   isTeluguFontFamily,
 } from '../services/image/memeFonts';
-import { COLLAGE_LAYOUTS, MEME_SOCIAL_SIZES } from '../services/image/memeMakerTypes';
+import {
+  COLLAGE_LAYOUTS,
+  MEME_SOCIAL_SIZES,
+  getOriginalMemeCanvasDimensions,
+} from '../services/image/memeMakerTypes';
 import {
   computeSlotPixelRects,
   parseHighlightedSegments,
@@ -149,6 +153,14 @@ describe('Meme Maker Services, Fonts, Templates & Renderer', () => {
     expect(parseHighlightedSegments('Plain text only')).toEqual([
       { text: 'Plain text only', highlighted: false },
     ]);
+  });
+
+  it('creates an original-photo canvas size while preserving ratio and safe export dimensions', () => {
+    expect(getOriginalMemeCanvasDimensions(1600, 900)).toEqual({ width: 1600, height: 900 });
+    expect(getOriginalMemeCanvasDimensions(600, 900)).toEqual({ width: 720, height: 1080 });
+    expect(getOriginalMemeCanvasDimensions(6000, 4000)).toEqual({ width: 2048, height: 1365 });
+    expect(getOriginalMemeCanvasDimensions(0, 900)).toBeNull();
+    expect(getOriginalMemeCanvasDimensions(Number.NaN, 900)).toBeNull();
   });
 
   it('computes non-overlapping positive pixel rectangles for all 8 collage layouts', () => {
