@@ -1212,7 +1212,10 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
       if (kind === 'text') handleDeleteTextLayer(id);
       else if (kind === 'badge') handleDeleteBadge(id);
       else if (kind === 'sticker') handleDeleteSticker(id);
-      else if (kind === 'logo') handleClearLogo();
+      else if (kind === 'logo') {
+        mutateDoc((prev) => ({ ...prev, logo: { ...prev.logo, imageDataUrl: null, fileName: undefined } }), true);
+        setSelectedTarget(null);
+      }
       return;
     }
 
@@ -1255,7 +1258,7 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
       if (kind === 'logo') return { ...prev, logo: { ...prev.logo, hidden: action === 'toggle-visible' ? !prev.logo.hidden : action === 'toggle-lock' ? !prev.logo.locked : prev.logo.hidden, locked: action === 'toggle-lock' ? !prev.logo.locked : prev.logo.locked } };
       return prev;
     }, true);
-  }, [mutateDoc, handleDeleteTextLayer, handleDeleteBadge, handleDeleteSticker, handleClearLogo]);
+  }, [mutateDoc, handleDeleteTextLayer, handleDeleteBadge, handleDeleteSticker]);
 
   const handleClearLogo = useCallback(() => {
     mutateDoc(
