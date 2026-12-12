@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bookmark, Film, FolderOpen, LayoutGrid, Trash2 } from 'lucide-react';
+import { Bookmark, Clock3, Film, FolderOpen, LayoutGrid, Search, Star, Trash2 } from 'lucide-react';
 import {
   COLLAGE_LAYOUTS,
   MEME_SOCIAL_SIZES,
@@ -49,11 +49,44 @@ export function MemeTemplatesPanel({
     mode === 'video' ? 'video' : 'all',
   );
   const [customName, setCustomName] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [languageFilter, setLanguageFilter] = useState<'all' | 'English' | 'Telugu' | 'Bilingual'>('all');
+  const [showFavorites, setShowFavorites] = useState(false);
+  const [showRecent, setShowRecent] = useState(false);
+  const [favorites, setFavorites] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem('toolora_meme_template_favorites_v1') || '[]') as string[]; }
+    catch { return []; }
+  });
+  const [recent, setRecent] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem('toolora_meme_template_recent_v1') || '[]') as string[]; }
+    catch { return []; }
+  });
 
-  const visibleTemplates =
-    categoryFilter === 'all'
-      ? MEME_TEMPLATES
-      : MEME_TEMPLATES.filter((t) => t.category === categoryFilter);
+  const toggleFavorite = (id: string) => {
+    setFavorites((current) => {
+      const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
+      try { localStorage.setItem('toolora_meme_template_favorites_v1', JSON.stringify(next)); } catch { /* local storage may be unavailable */ }
+      return next;
+    });
+  };
+
+  const applyPreset = (preset: MemeTemplatePreset) => {
+    setRecent((current) => {
+      const next = [preset.id, ...current.filter((id) => id !== preset.id)].slice(0, 12);
+      try { localStorage.setItem('toolora_meme_template_recent_v1', JSON.stringify(next)); } catch { /* local storage may be unavailable */ }
+      return next;
+    });
+    onApplyTemplate(preset);
+  };
+
+  const query = searchQuery.trim().toLocaleLowerCase();
+  const visibleTemplates = MEME_TEMPLATES
+    .filter((preset) => categoryFilter === 'all' || preset.category === categoryFilter)
+    .filter((preset) => languageFilter === 'all' || preset.language === languageFilter)
+    .filter((preset) => !showFavorites || favorites.includes(preset.id))
+    .filter((preset) => !query || [preset.name, preset.description, preset.id, preset.category, preset.language].some((value) => value.toLocaleLowerCase().includes(query)))
+    .filter((preset) => !showRecent || recent.includes(preset.id))
+    .sort((a, b) => showRecent ? recent.indexOf(a.id) - recent.indexOf(b.id) : 0);
 
   return (
     <div className="space-y-5">
@@ -66,6 +99,31 @@ export function MemeTemplatesPanel({
           <span className="text-[11px] text-slate-400 dark:text-slate-500">Preserves media</span>
         </div>
 
+        <label className="relative block">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Search templates, topics or keywords..."
+            aria-label="Search meme templates"
+            className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-8 pr-3 text-xs text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          />
+        </label>
+        <div className="flex flex-wrap gap-1.5">
+          <select aria-label="Template language" value={languageFilter} onChange={(event) => setLanguageFilter(event.target.value as typeof languageFilter)} className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            <option value="all">All languages</option>
+            <option value="Telugu">Telugu</option>
+            <option value="English">English</option>
+            <option value="Bilingual">Bilingual</option>
+          </select>
+          <button type="button" aria-pressed={showFavorites} onClick={() => { setShowFavorites((value) => !value); setShowRecent(false); }} className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] ${showFavorites ? 'border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-200' : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}>
+            <Star className="h-3 w-3" /> Favorites
+          </button>
+          <button type="button" aria-pressed={showRecent} onClick={() => { setShowRecent((value) => !value); setShowFavorites(false); }} className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] ${showRecent ? 'border-blue-400 bg-blue-50 text-blue-800 dark:bg-blue-950/30 dark:text-blue-200' : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}>
+            <Clock3 className="h-3 w-3" /> Recent
+          </button>
+        </div>
         <div className="grid grid-cols-5 gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/80">
           {CATEGORY_TABS.map((tab) => {
             const active = categoryFilter === tab.id;
@@ -87,41 +145,34 @@ export function MemeTemplatesPanel({
         </div>
 
         <div className="grid grid-cols-1 gap-2 max-h-64 overflow-y-auto pr-0.5">
-          {visibleTemplates.map((preset) => {
+          {visibleTemplates.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-slate-300 px-3 py-6 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+              No templates match these filters. Try another search or clear a filter.
+            </div>
+          ) : visibleTemplates.map((preset) => {
             const isSelected = doc.templateId === preset.id;
+            const isFavorite = favorites.includes(preset.id);
             return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => onApplyTemplate(preset)}
-                className={`group flex items-start gap-2.5 rounded-lg border p-2.5 text-left transition-colors ${
-                  isSelected
-                    ? 'border-blue-600 bg-blue-50/70 dark:border-blue-500 dark:bg-blue-950/30'
-                    : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700/80 dark:bg-slate-900 dark:hover:border-slate-600 dark:hover:bg-slate-800/60'
-                }`}
-              >
-                <span
-                  className="mt-0.5 h-8 w-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: preset.accentPreview }}
-                  aria-hidden="true"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex min-w-0 items-center gap-1 truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
-                      {preset.isVideoRecommended && (
-                        <Film className="h-3.5 w-3.5 shrink-0 text-rose-500" aria-hidden="true" />
-                      )}
-                      <span className="truncate">{preset.name}</span>
+              <div key={preset.id} className={`flex items-stretch gap-1 rounded-lg border p-1 transition-colors ${
+                isSelected ? 'border-blue-600 bg-blue-50/70 dark:border-blue-500 dark:bg-blue-950/30' : 'border-slate-200 bg-white dark:border-slate-700/80 dark:bg-slate-900'
+              }`}>
+                <button type="button" onClick={() => applyPreset(preset)} aria-label={`Apply template ${preset.name}`} className="group flex min-w-0 flex-1 items-start gap-2.5 rounded-md p-1.5 text-left">
+                  <span className="mt-0.5 h-8 w-2 shrink-0 rounded-full" style={{ backgroundColor: preset.accentPreview }} aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="inline-flex min-w-0 items-center gap-1 truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                        {preset.isVideoRecommended && <Film className="h-3.5 w-3.5 shrink-0 text-rose-500" aria-hidden="true" />}
+                        <span className="truncate">{preset.name}</span>
+                      </span>
+                      <span className="shrink-0 text-[10px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{preset.language}</span>
                     </span>
-                    <span className="shrink-0 text-[10px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                      {preset.language}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-                    {preset.description}
-                  </p>
-                </div>
-              </button>
+                    <span className="mt-0.5 block line-clamp-2 text-[11px] leading-snug text-slate-500 dark:text-slate-400">{preset.description}</span>
+                  </span>
+                </button>
+                <button type="button" onClick={() => toggleFavorite(preset.id)} aria-label={isFavorite ? `Remove ${preset.name} from favorites` : `Add ${preset.name} to favorites`} aria-pressed={isFavorite} className="self-start rounded-md p-2 text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/30">
+                  <Star className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} aria-hidden="true" />
+                </button>
+              </div>
             );
           })}
         </div>
