@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import MemeMakerTool from '../tools/image/MemeMakerTool';
 import { MemePhotosPanel } from '../components/image/memeMaker/MemePhotosPanel';
-import { createEmptySlot } from '../services/image/memeTemplates';
+import { createEmptySlot, MEME_TEMPLATES } from '../services/image/memeTemplates';
+import { MemeLayersPanel } from '../components/image/memeMaker/MemeLayersPanel';
 import { getToolBySlug } from '../registry/toolRegistry';
 import { clearMemeBrandKit, loadMemeBrandKit } from '../services/image/memeStorage';
 
@@ -52,6 +53,43 @@ function stubCanvas2d(): void {
 
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mockCtx);
 }
+
+describe('Meme Maker layer manager', () => {
+  it('lists layers and exposes select, visibility, lock, reorder, duplicate and delete actions', () => {
+    const doc = MEME_TEMPLATES[0].createState();
+    const selected = doc.textLayers[0]
+      ? { kind: 'text' as const, id: doc.textLayers[0].id }
+      : null;
+    const onSelect = vi.fn();
+    const onAction = vi.fn();
+
+    render(
+      <MemeLayersPanel
+        doc={doc}
+        selectedTarget={selected}
+        onSelect={onSelect}
+        onAction={onAction}
+      />,
+    );
+
+    expect(screen.getByText('Layer Manager')).toBeInTheDocument();
+    if (doc.textLayers[0]) {
+      const label = doc.textLayers[0].text || 'Text';
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(label.slice(0, 12)) }));
+      expect(onSelect).toHaveBeenCalledWith({ kind: 'text', id: doc.textLayers[0].id });
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`Hide ${label.slice(0, 12)}`) }));
+      expect(onAction).toHaveBeenCalledWith('text', doc.textLayers[0].id, 'toggle-visible');
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`Lock ${label.slice(0, 12)}`) }));
+      expect(onAction).toHaveBeenCalledWith('text', doc.textLayers[0].id, 'toggle-lock');
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`Move ${label.slice(0, 12)} up`) }));
+      expect(onAction).toHaveBeenCalledWith('text', doc.textLayers[0].id, 'move-up');
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`Duplicate ${label.slice(0, 12)}`) }));
+      expect(onAction).toHaveBeenCalledWith('text', doc.textLayers[0].id, 'duplicate');
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`Delete ${label.slice(0, 12)}`) }));
+      expect(onAction).toHaveBeenCalledWith('text', doc.textLayers[0].id, 'delete');
+    }
+  });
+});
 
 describe('MemeMakerTool UI', () => {
   it('replaces photo zoom and pan sliders with direct canvas touch instructions', () => {
