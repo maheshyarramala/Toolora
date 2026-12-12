@@ -36,6 +36,7 @@ import {
   type MemeDocumentState,
   type MemeDrawingKind,
   type MemeDrawingLayer,
+  type MemePrivacyMask,
   type MemeFooterBarConfig,
   type MemeLogoConfig,
   type MemeNewsTickerConfig,
@@ -164,6 +165,9 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
   const [drawingColor, setDrawingColor] = useState('#ef4444');
   const [drawingWidth, setDrawingWidth] = useState(8);
   const [drawingPreview, setDrawingPreview] = useState<MemeDrawingLayer | null>(null);
+  const [privacyTool, setPrivacyTool] = useState<'none' | 'blur' | 'pixelate'>('none');
+  const [privacyIntensity, setPrivacyIntensity] = useState(3);
+  const [privacyPreview, setPrivacyPreview] = useState<MemePrivacyMask | null>(null);
   const [snapGuides, setSnapGuides] = useState<{ vertical?: boolean; horizontal?: boolean } | null>(
     null,
   );
@@ -204,6 +208,7 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     startAngle?: number;
   } | null>(null);
   const drawingGestureRef = useRef<{ pointerId: number; drawing: MemeDrawingLayer } | null>(null);
+  const privacyGestureRef = useRef<{ pointerId: number; mask: MemePrivacyMask } | null>(null);
   const photoPointerPositionsRef = useRef<Map<number, { nx: number; ny: number }>>(new Map());
   const photoGestureRef = useRef<{
     slotIndex: number;
@@ -403,6 +408,7 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
       currentTimeSec: mode === 'video' ? currentTimeSec : undefined,
       selectedTarget,
       draftDrawing: drawingPreview,
+      draftPrivacyMask: privacyPreview,
       showPlaceholders: true,
       snapGuides,
       showSafeZone,
@@ -419,6 +425,7 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     doc,
     selectedTarget,
     drawingPreview,
+    privacyPreview,
     fontRevision,
     snapGuides,
     showSafeZone,
@@ -1444,6 +1451,27 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     const pos = getNormalizedPointerPos(event);
     if (!pos) return;
 
+    if (privacyTool !== 'none' && mode === 'photo') {
+      const mask: MemePrivacyMask = {
+        id: generateLayerId('privacy'),
+        mode: privacyTool,
+        x: pos.nx,
+        y: pos.ny,
+        w: 0,
+        h: 0,
+        intensity: privacyIntensity,
+      };
+      privacyGestureRef.current = { pointerId: event.pointerId, mask };
+      setPrivacyPreview(mask);
+      setSelectedTarget(null);
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Ignore synthetic pointer events in unit tests.
+      }
+      return;
+    }
+
     if (drawingTool !== 'select' && mode === 'photo') {
       const drawing: MemeDrawingLayer = {
         id: generateLayerId('draw'),
@@ -1623,6 +1651,24 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
   };
 
   const handleCanvasPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const privacyGesture = privacyGestureRef.current;
+    if (privacyGesture && privacyGesture.pointerId === event.pointerId) {
+      const pos = getNormalizedPointerPos(event);
+      if (!pos) return;
+      const start = privacyGesture.mask;
+      const next = {
+        ...start,
+        x: Math.max(0, Math.min(start.x, pos.nx)),
+        y: Math.max(0, Math.min(start.y, pos.ny)),
+        w: Math.min(1, Math.abs(pos.nx - start.x)),
+        h: Math.min(1, Math.abs(pos.ny - start.y)),
+      };
+      // When dragging left/up, x/y are the minimum corner and dimensions stay positive.
+      privacyGesture.mask = next;
+      setPrivacyPreview(next);
+      return;
+    }
+
     const drawingGesture = drawingGestureRef.current;
     if (drawingGesture && drawingGesture.pointerId === event.pointerId) {
       const pos = getNormalizedPointerPos(event);
@@ -1734,6 +1780,22 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
   };
 
   const handleCanvasPointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const privacyGesture = privacyGestureRef.current;
+    if (privacyGesture && privacyGesture.pointerId === event.pointerId) {
+      privacyGestureRef.current = null;
+      setPrivacyPreview(null);
+      try {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      } catch {
+        // Ignore synthetic pointer events.
+      }
+      const mask = privacyGesture.mask;
+      if (mask.w * doc.width >= 12 && mask.h * doc.height >= 12) {
+        mutateDoc((prev) => ({ ...prev, privacyMasks: [...(prev.privacyMasks ?? []), mask] }), true);
+      }
+      return;
+    }
+
     const drawingGesture = drawingGestureRef.current;
     if (drawingGesture && drawingGesture.pointerId === event.pointerId) {
       drawingGestureRef.current = null;
