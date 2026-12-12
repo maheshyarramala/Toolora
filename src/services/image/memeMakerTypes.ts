@@ -325,6 +325,19 @@ export interface MemeDrawingLayer {
   width: number;
 }
 
+export type MemePrivacyMaskMode = 'blur' | 'pixelate';
+
+export interface MemePrivacyMask {
+  id: string;
+  mode: MemePrivacyMaskMode;
+  /** Normalized top-left position and size on the canvas. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  intensity: number; // 1..5
+}
+
 export interface MemeDocumentState {
   templateId: string;
   sizeId: MemeSocialSizeId;
@@ -346,6 +359,8 @@ export interface MemeDocumentState {
   stickers: MemeStickerLayer[];
   /** Optional for backward compatibility with saved templates created before drawing tools. */
   drawings?: MemeDrawingLayer[];
+  /** Optional privacy masks for old saved templates. */
+  privacyMasks?: MemePrivacyMask[];
   logo: MemeLogoConfig;
   footerBar: MemeFooterBarConfig;
   newsTicker?: MemeNewsTickerConfig;
