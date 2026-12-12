@@ -48,7 +48,7 @@ describe('Batch 2 — High-Demand Everyday Upgrades', () => {
       const tool = getToolBySlug('image-compressor')!;
       renderWithProviders(<ImageCompressorTool tool={tool} />);
 
-      const targetBtn = screen.getByRole('button', { name: /target size \(kb\)/i });
+      const targetBtn = screen.getByRole('tab', { name: /target size \(kb\)/i });
       fireEvent.click(targetBtn);
 
       expect(screen.getByText(/20 KB/i)).toBeTruthy();
@@ -107,7 +107,7 @@ describe('Batch 2 — High-Demand Everyday Upgrades', () => {
 
       expect(screen.getAllByText(/India Passport \/ Visa/i).length).toBeGreaterThan(0);
       expect(screen.getAllByText(/US Passport \/ Visa/i).length).toBeGreaterThan(0);
-      expect(screen.getByText(/4 × 6 in Photo Card/i)).toBeTruthy();
+      expect(screen.getAllByText(/4 × 6 in Photo Card/i).length).toBeGreaterThan(0);
     });
   });
 
