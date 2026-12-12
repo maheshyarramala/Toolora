@@ -75,7 +75,7 @@ describe('Meme Maker layer manager', () => {
     expect(screen.getByText('Layer Manager')).toBeInTheDocument();
     if (doc.textLayers[0]) {
       const label = doc.textLayers[0].text || 'Text';
-      fireEvent.click(screen.getByRole('button', { name: new RegExp(label.slice(0, 12)) }));
+      fireEvent.click(screen.getByRole('button', { name: `TEXT · ${label}`, exact: true }));
       expect(onSelect).toHaveBeenCalledWith({ kind: 'text', id: doc.textLayers[0].id });
       fireEvent.click(screen.getByRole('button', { name: new RegExp(`Hide ${label.slice(0, 12)}`) }));
       expect(onAction).toHaveBeenCalledWith('text', doc.textLayers[0].id, 'toggle-visible');
