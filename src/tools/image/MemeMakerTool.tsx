@@ -2303,7 +2303,7 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
                   key={kind}
                   type="button"
                   aria-pressed={drawingTool === kind}
-                  onClick={() => setDrawingTool(kind)}
+                  onClick={() => { setDrawingTool(kind); setPrivacyTool('none'); }}
                   className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                     drawingTool === kind
                       ? 'border-blue-600 bg-blue-600 text-white'
@@ -2435,11 +2435,13 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
 
           <p className="border-t border-slate-200 bg-slate-50 px-3 py-2 text-center text-[11px] text-slate-500 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-400">
             {mode === 'photo'
-              ? drawingTool === 'select'
-                ? 'Choose Pen, Arrow, Circle, Rectangle or Highlighter, then draw directly on the canvas with touch or mouse. Select mode moves text and overlays.'
-                : `Draw with ${drawingTool}; use one finger or mouse. Change color and thickness in the toolbar. Use Undo to remove the last mark.`
-              : 'Video mode: drag overlays to reposition them. Drawing tools are available in Photo mode.'}
-            {mode === 'photo' && drawingTool === 'select' && ' Text: drag inside to move, bottom-right handle to resize, top handle to rotate.'}
+              ? privacyTool !== 'none'
+                ? `Drag across the area to hide with ${privacyTool}. Choose a stronger effect for faces or small text. The mask is included in export; Undo removes the last mask.`
+                : drawingTool === 'select'
+                  ? 'Choose Pen, Arrow, Circle, Rectangle or Highlighter to draw. Select mode moves text and overlays. Choose Blur or Pixelate to drag a privacy mask over sensitive details.'
+                  : `Draw with ${drawingTool}; use one finger or mouse. Change color and thickness in the toolbar. Use Undo to remove the last mark.`
+              : 'Video mode: drag overlays to reposition them. Drawing and privacy tools are available in Photo mode.'}
+            {mode === 'photo' && drawingTool === 'select' && privacyTool === 'none' && ' Text: drag inside to move, bottom-right handle to resize, top handle to rotate.'}
           </p>
 
           {/* Video Mode Playback Timeline, Trim & Audio Bar */}
