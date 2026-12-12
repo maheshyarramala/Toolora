@@ -1733,10 +1733,11 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
       if (drawingGesture.drawing.kind === 'pen' || drawingGesture.drawing.kind === 'highlight') {
         const previous = points[points.length - 1];
         if (previous && Math.hypot(pos.nx - previous.x, pos.ny - previous.y) < 0.001) return;
-        points.push(pos);
+        points.push({ x: pos.nx, y: pos.ny });
       } else {
-        if (points.length === 1) points.push(pos);
-        else points[1] = pos;
+        const point = { x: pos.nx, y: pos.ny };
+        if (points.length === 1) points.push(point);
+        else points[1] = point;
       }
       setDrawingPreview({ ...drawingGesture.drawing, points: [...points] });
       return;
