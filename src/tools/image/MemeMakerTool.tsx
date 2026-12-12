@@ -1241,7 +1241,7 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     }
 
     mutateDoc((prev) => {
-      const updateList = <T extends { id: string; hidden?: boolean; locked?: boolean }>(items: T[]): T[] => {
+      const updateList = <T extends { id: string; hidden?: boolean; locked?: boolean },>(items: T[]): T[] => {
         const index = items.findIndex((item) => item.id === id);
         if (index < 0) return items;
         if (action === 'toggle-visible') return items.map((item, i) => i === index ? { ...item, hidden: !item.hidden } : item);
