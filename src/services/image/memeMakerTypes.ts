@@ -3,7 +3,8 @@ export type MemeSocialSizeId =
   | 'ig-portrait'
   | 'ig-story'
   | 'fb-post'
-  | 'yt-thumb';
+  | 'yt-thumb'
+  | 'original';
 
 export interface MemeSocialSizePreset {
   id: MemeSocialSizeId;
@@ -11,6 +12,32 @@ export interface MemeSocialSizePreset {
   platform: string;
   width: number;
   height: number;
+}
+
+/**
+ * Builds an export canvas matching the first uploaded photo's aspect ratio.
+ * Small sources are scaled up to a 1080px long edge; very large sources are
+ * capped at 2048px to keep browser memory and export times reasonable.
+ */
+export function getOriginalMemeCanvasDimensions(
+  sourceWidth: number,
+  sourceHeight: number,
+): { width: number; height: number } | null {
+  if (
+    !Number.isFinite(sourceWidth) ||
+    !Number.isFinite(sourceHeight) ||
+    sourceWidth <= 0 ||
+    sourceHeight <= 0
+  ) {
+    return null;
+  }
+
+  const longEdge = Math.max(sourceWidth, sourceHeight);
+  const scale = longEdge < 1080 ? 1080 / longEdge : Math.min(1, 2048 / longEdge);
+  return {
+    width: Math.max(1, Math.round(sourceWidth * scale)),
+    height: Math.max(1, Math.round(sourceHeight * scale)),
+  };
 }
 
 export const MEME_SOCIAL_SIZES: readonly MemeSocialSizePreset[] = [
