@@ -160,6 +160,29 @@ describe('MemeMakerTool UI', () => {
     expect(screen.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('exposes touch-friendly blur and pixelate privacy controls with adjustable strength', async () => {
+    const tool = getToolBySlug('meme-maker');
+    expect(tool).toBeDefined();
+    if (!tool) return;
+
+    await act(async () => {
+      render(<MemeMakerTool tool={tool} />);
+    });
+
+    const blur = screen.getByRole('button', { name: 'Blur' });
+    fireEvent.click(blur);
+    expect(blur).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('Privacy effect strength')).toBeInTheDocument();
+    expect(screen.getByText(/drag across the area to hide/i)).toBeInTheDocument();
+
+    const pixelate = screen.getByRole('button', { name: 'Pixelate' });
+    fireEvent.click(pixelate);
+    expect(pixelate).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Pen' }));
+    expect(screen.getByRole('button', { name: 'Pen' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Pixelate' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('renders the Meme Maker studio, switches Telugu & English templates, social sizes, and collage grids', async () => {
     const tool = getToolBySlug('meme-maker');
     expect(tool).toBeDefined();
