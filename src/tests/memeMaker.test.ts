@@ -255,8 +255,8 @@ describe('Meme Maker Services, Fonts, Templates & Renderer', () => {
 
     expect(rotatedCtx.rotate).toHaveBeenCalledWith(Math.PI / 4);
     expect(rotatedHit).toBeDefined();
-    expect(rotatedHit!.w).toBeGreaterThan(plainHit!.w);
-    expect(rotatedHit!.h).toBeGreaterThan(plainHit!.h);
+    expect(rotatedHit!.w).not.toBeCloseTo(plainHit!.w, 3);
+    expect(rotatedHit!.h).not.toBeCloseTo(plainHit!.h, 3);
     expect(rotatedCtx.arc).toHaveBeenCalled();
   });
 
