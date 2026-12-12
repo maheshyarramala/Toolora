@@ -70,3 +70,16 @@ This status was reconciled against the current `main` branch, `README.md`, `TOOL
 - **CI-verified infrastructure phase; deployment not verified:** 14.
 - **Implemented; CI verified:** 15.
 - **Implemented; verification pending on current commit:** 16.
+
+
+## Phase 17 — PDF Redaction Studio
+
+**Implemented in main; automated CI verification pending.** PDF Redaction Studio (#113) extends the existing PDF suite without duplicating the Phase 10 Advanced PDF Studio or the Phase 3 page organizer.
+
+- Mouse/touch redaction rectangles across multiple pages, with page navigation, undo-last, clear-current-page, and clear-all controls.
+- 150, 200, or 300 DPI output, capped at 20 megapixels per page.
+- Export renders every page to pixels, applies opaque black pixels to marked areas, and rebuilds a new image-only PDF. It does not copy the original page text objects into the output.
+- Explicit destructive-export acknowledgement, processing progress/cancellation, preview, and download.
+- Local-only processing; no PDF upload. Maximum 100 pages per export.
+
+Important trade-offs: every page is rasterized, so selectable/searchable text, forms, links, comments, bookmarks, attachments, layers, accessibility tags, and digital signatures are not preserved. Redaction is not legally certified; users must ensure boxes fully cover the intended content and inspect the exported file before sharing. See [PDF Redaction Studio notes](docs/PDF_REDACTION_STUDIO.md).
