@@ -23,6 +23,9 @@ import {
   clearMemeBrandKit,
   loadMemeBrandKit,
   saveMemeBrandKit,
+  clearMemeRecovery,
+  loadMemeRecovery,
+  saveMemeRecovery,
 } from '../services/image/memeStorage';
 import {
   DEFAULT_MEME_LOGO,
@@ -82,6 +85,20 @@ describe('Meme Maker Services, Fonts, Templates & Renderer', () => {
     clearMemeBrandKit();
     const link = document.getElementById('toolora-meme-google-fonts');
     link?.remove();
+  });
+
+  it('handles unavailable IndexedDB recovery storage without crashing', async () => {
+    const originalIndexedDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: undefined });
+    const doc = MEME_TEMPLATES[0].createState();
+    await expect(saveMemeRecovery(doc)).resolves.toBe(false);
+    await expect(loadMemeRecovery()).resolves.toBeNull();
+    await expect(clearMemeRecovery()).resolves.toBe(false);
+    if (originalIndexedDb) {
+      Object.defineProperty(globalThis, 'indexedDB', originalIndexedDb);
+    } else {
+      Reflect.deleteProperty(globalThis, 'indexedDB');
+    }
   });
 
   it('provides curated Telugu and English fonts with Telugu detection and idempotent font loading', () => {
