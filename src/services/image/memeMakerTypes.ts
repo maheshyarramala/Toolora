@@ -310,6 +310,21 @@ export interface MemeVideoSettings {
   bgAudioVolume: number; // 0..1
 }
 
+export type MemeDrawingKind = 'pen' | 'arrow' | 'circle' | 'rectangle' | 'highlight';
+
+export interface MemeDrawingPoint {
+  x: number;
+  y: number;
+}
+
+export interface MemeDrawingLayer {
+  id: string;
+  kind: MemeDrawingKind;
+  points: MemeDrawingPoint[];
+  color: string;
+  width: number;
+}
+
 export interface MemeDocumentState {
   templateId: string;
   sizeId: MemeSocialSizeId;
@@ -329,6 +344,8 @@ export interface MemeDocumentState {
   textLayers: MemeTextLayer[];
   badges: MemeBadgeLayer[];
   stickers: MemeStickerLayer[];
+  /** Optional for backward compatibility with saved templates created before drawing tools. */
+  drawings?: MemeDrawingLayer[];
   logo: MemeLogoConfig;
   footerBar: MemeFooterBarConfig;
   newsTicker?: MemeNewsTickerConfig;
