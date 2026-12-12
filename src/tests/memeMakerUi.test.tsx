@@ -137,6 +137,29 @@ describe('MemeMakerTool UI', () => {
     vi.restoreAllMocks();
   });
 
+  it('exposes touch-friendly pen, shape, arrow, and highlighter drawing controls', async () => {
+    const tool = getToolBySlug('meme-maker');
+    expect(tool).toBeDefined();
+    if (!tool) return;
+
+    await act(async () => {
+      render(<MemeMakerTool tool={tool} />);
+    });
+
+    expect(screen.getByRole('toolbar', { name: 'Drawing tools' })).toBeInTheDocument();
+    const pen = screen.getByRole('button', { name: 'Pen' });
+    fireEvent.click(pen);
+    expect(pen).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('Drawing color')).toBeInTheDocument();
+    expect(screen.getByLabelText('Drawing thickness')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Arrow' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Circle' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rectangle' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Highlighter' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+    expect(screen.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('renders the Meme Maker studio, switches Telugu & English templates, social sizes, and collage grids', async () => {
     const tool = getToolBySlug('meme-maker');
     expect(tool).toBeDefined();
