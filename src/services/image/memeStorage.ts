@@ -3,6 +3,8 @@ import type { MemeBrandKit, MemeDocumentState } from './memeMakerTypes';
 const BRAND_KIT_STORAGE_KEY = 'toolora_meme_brand_kit_v1';
 const DB_NAME = 'toolora_meme_templates_v1';
 const STORE_NAME = 'templates';
+const RECOVERY_STORE_NAME = 'recovery';
+const RECOVERY_RECORD_ID = 'latest';
 const MAX_SAVED_TEMPLATES = 20;
 
 export interface SavedMemeTemplateSummary {
@@ -60,11 +62,14 @@ function openTemplatesDb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
   return new Promise((resolve) => {
     try {
-      const request = indexedDB.open(DB_NAME, 1);
+      const request = indexedDB.open(DB_NAME, 2);
       request.onupgradeneeded = () => {
         const db = request.result;
         if (!db.objectStoreNames.contains(STORE_NAME)) {
           db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains(RECOVERY_STORE_NAME)) {
+          db.createObjectStore(RECOVERY_STORE_NAME, { keyPath: 'id' });
         }
       };
       request.onsuccess = () => resolve(request.result);
@@ -197,6 +202,112 @@ export async function deleteCustomMemeTemplate(id: string): Promise<boolean> {
         resolve(true);
       };
       tx.onerror = () => {
+        db.close();
+        resolve(false);
+      };
+    } catch {
+      db.close();
+      resolve(false);
+    }
+  });
+}
+
+
+export interface MemeRecoverySnapshot {
+  savedAt: string;
+  state: MemeDocumentState;
+}
+
+interface StoredMemeRecoveryRecord extends MemeRecoverySnapshot {
+  id: typeof RECOVERY_RECORD_ID;
+}
+
+/** Save the latest editor document locally so it can be recovered after a refresh. */
+export async function saveMemeRecovery(state: MemeDocumentState): Promise<boolean> {
+  const db = await openTemplatesDb();
+  if (!db) return false;
+
+  // Blob URLs cannot survive a reload. Keep video poster images as recoverable stills.
+  const recoverableState: MemeDocumentState = {
+    ...state,
+    slots: state.slots.map((slot) => ({
+      ...slot,
+      mediaType: slot.mediaType === 'video' ? 'image' : slot.mediaType,
+      videoObjectUrl: null,
+      videoDuration: undefined,
+    })),
+  };
+  const record: StoredMemeRecoveryRecord = {
+    id: RECOVERY_RECORD_ID,
+    savedAt: new Date().toISOString(),
+    state: recoverableState,
+  };
+
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(RECOVERY_STORE_NAME, 'readwrite');
+      tx.objectStore(RECOVERY_STORE_NAME).put(record);
+      tx.oncomplete = () => {
+        db.close();
+        resolve(true);
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve(false);
+      };
+      tx.onabort = () => {
+        db.close();
+        resolve(false);
+      };
+    } catch {
+      db.close();
+      resolve(false);
+    }
+  });
+}
+
+/** Return the last recovery snapshot, if one exists. */
+export async function loadMemeRecovery(): Promise<MemeRecoverySnapshot | null> {
+  const db = await openTemplatesDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(RECOVERY_STORE_NAME, 'readonly');
+      const request = tx.objectStore(RECOVERY_STORE_NAME).get(RECOVERY_RECORD_ID);
+      request.onsuccess = () => {
+        const record = request.result as StoredMemeRecoveryRecord | undefined;
+        resolve(record ? { savedAt: record.savedAt, state: record.state } : null);
+      };
+      request.onerror = () => resolve(null);
+      tx.oncomplete = () => db.close();
+      tx.onerror = () => {
+        db.close();
+        resolve(null);
+      };
+    } catch {
+      db.close();
+      resolve(null);
+    }
+  });
+}
+
+/** Remove the recovery snapshot after the user starts a fresh project. */
+export async function clearMemeRecovery(): Promise<boolean> {
+  const db = await openTemplatesDb();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(RECOVERY_STORE_NAME, 'readwrite');
+      tx.objectStore(RECOVERY_STORE_NAME).delete(RECOVERY_RECORD_ID);
+      tx.oncomplete = () => {
+        db.close();
+        resolve(true);
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve(false);
+      };
+      tx.onabort = () => {
         db.close();
         resolve(false);
       };
