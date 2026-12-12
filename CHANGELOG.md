@@ -2,6 +2,16 @@
 
 All notable changes to Toolora are documented in this file.
 
+## [1.0.0] — Phase 17: PDF Redaction Studio
+
+### Added
+- **PDF Redaction Studio (#113):** New browser-local workflow for drawing multi-page redaction boxes with mouse/touch, navigating pages, undoing the last box, clearing the current page or all boxes, choosing 150/200/300 DPI, and exporting with explicit destructive confirmation.
+- **Pixel-level rebuild:** Every page is rendered to pixels, opaque black redaction rectangles are applied, and a new image-only PDF is built. Original text objects and hidden PDF objects are not copied. Generic creator/producer metadata replaces source metadata.
+- **Safety boundaries:** 100-page export cap, 20-megapixel per-page cap, progress/cancellation, preview and download. Output loses searchable text, forms, links, comments, bookmarks, attachments, layers, accessibility tags and signatures; redaction is not legally certified.
+- **Tests and documentation:** Added rectangle validation tests and `docs/PDF_REDACTION_STUDIO.md`.
+
+
+
 ## [0.9.0] — Phase 9: Media Tools + Security Tools + Final 106-Tool Completion
 
 ### Added
