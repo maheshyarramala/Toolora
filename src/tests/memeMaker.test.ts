@@ -251,6 +251,19 @@ describe('Meme Maker Services, Fonts, Templates & Renderer', () => {
     expect(ctx.fill).toHaveBeenCalled();
   });
 
+  it('applies blur and pixelation privacy masks during export rendering', async () => {
+    const doc = MEME_TEMPLATES[0].createState();
+    doc.privacyMasks = [
+      { id: 'blur-face', mode: 'blur', x: 0.1, y: 0.1, w: 0.25, h: 0.25, intensity: 4 },
+      { id: 'pixel-phone', mode: 'pixelate', x: 0.55, y: 0.5, w: 0.2, h: 0.12, intensity: 5 },
+    ];
+    const ctx = createMock2dContext();
+    const canvas = { width: 0, height: 0, getContext: vi.fn(() => ctx) } as unknown as HTMLCanvasElement;
+    await renderMemeDocumentToCanvas(canvas, doc, { showPlaceholders: true });
+    expect(ctx.drawImage).toHaveBeenCalled();
+    expect(ctx.fillRect).toHaveBeenCalled();
+  });
+
   it('renders rotated text with a rotated hit box and visible resize/rotation handles', async () => {
     const doc = MEME_TEMPLATES[0].createState();
     const layer = doc.textLayers[0];
