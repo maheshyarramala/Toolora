@@ -2160,6 +2160,10 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
             )}
           </div>
 
+          <p className="border-t border-slate-200 bg-slate-50 px-3 py-2 text-center text-[11px] text-slate-500 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-400">
+            Select a text layer: drag inside to move, the bottom-right handle to resize, or the top handle to rotate. These handles are editor-only and won’t appear in your export.
+          </p>
+
           {/* Video Mode Playback Timeline, Trim & Audio Bar */}
           {mode === 'video' && (
             <div className="space-y-2.5 border-t border-slate-200 bg-white px-3.5 py-3 dark:border-slate-800 dark:bg-slate-900/90">
