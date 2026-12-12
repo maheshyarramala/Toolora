@@ -105,7 +105,7 @@ describe('Toolora Application Integration', () => {
     expect(
       await screen.findByRole('heading', { name: 'QR Code Generator', level: 1 }),
     ).toBeInTheDocument();
-    expect(await screen.findByText(/QR Code Settings/i)).toBeInTheDocument();
+    expect(await screen.findByText(/QR Design Studio/i)).toBeInTheDocument();
     r2.unmount();
 
     renderAppAt('/tools/unit-converter');
