@@ -128,6 +128,9 @@ export interface MemePhotoSlotState {
   naturalWidth?: number;
   naturalHeight?: number;
   zoom: number; // 1..3
+  rotation?: number; // degrees, normalized to 0..359
+  flipX?: boolean;
+  flipY?: boolean;
   panX: number; // -100..100
   panY: number; // -100..100
   fit: 'cover' | 'contain';
