@@ -50,6 +50,7 @@ import {
   createSlotsForLayout,
 } from '../../services/image/memeTemplates';
 import {
+  computeSlotPixelRects,
   exportMemeCanvas,
   renderMemeDocumentToCanvas,
   validateAndDecodeMemeImage,
@@ -185,6 +186,17 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     origX: number;
     origY: number;
     moved: boolean;
+  } | null>(null);
+  const photoPointerPositionsRef = useRef<Map<number, { nx: number; ny: number }>>(new Map());
+  const photoGestureRef = useRef<{
+    slotIndex: number;
+    startCanvasX: number;
+    startCanvasY: number;
+    origPanX: number;
+    origPanY: number;
+    moved: boolean;
+    pinchStartDistance: number;
+    pinchStartZoom: number;
   } | null>(null);
   const draftBaseRef = useRef<MemeDocumentState | null>(null);
 
@@ -1315,9 +1327,50 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     };
   };
 
+  const getPhotoSlotAtPosition = (nx: number, ny: number): number => {
+    const canvasX = nx * doc.width;
+    const canvasY = ny * doc.height;
+    const rects = computeSlotPixelRects(doc);
+    return rects.findIndex((rect, index) => {
+      const slot = doc.slots[index];
+      return Boolean(slot && (slot.imageDataUrl || slot.videoObjectUrl)
+        && canvasX >= rect.x && canvasX <= rect.x + rect.w
+        && canvasY >= rect.y && canvasY <= rect.y + rect.h);
+    });
+  };
+
+  const getPointerDistance = (
+    first: { nx: number; ny: number },
+    second: { nx: number; ny: number },
+  ): number => Math.hypot((first.nx - second.nx) * doc.width, (first.ny - second.ny) * doc.height);
+
   const handleCanvasPointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const pos = getNormalizedPointerPos(event);
     if (!pos) return;
+
+    // A second finger on the same photo starts a natural pinch gesture.
+    const activePhotoGesture = photoGestureRef.current;
+    if (activePhotoGesture && photoPointerPositionsRef.current.size === 1) {
+      const rect = computeSlotPixelRects(doc)[activePhotoGesture.slotIndex];
+      const canvasX = pos.nx * doc.width;
+      const canvasY = pos.ny * doc.height;
+      if (
+        rect &&
+        canvasX >= rect.x && canvasX <= rect.x + rect.w &&
+        canvasY >= rect.y && canvasY <= rect.y + rect.h
+      ) {
+        photoPointerPositionsRef.current.set(event.pointerId, pos);
+        const points = Array.from(photoPointerPositionsRef.current.values());
+        activePhotoGesture.pinchStartDistance = getPointerDistance(points[0], points[1]);
+        activePhotoGesture.pinchStartZoom = doc.slots[activePhotoGesture.slotIndex]?.zoom ?? 1;
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId);
+        } catch {
+          // Ignore synthetic pointer events in unit tests.
+        }
+        return;
+      }
+    }
 
     const targets = hitTargetsRef.current;
     let matched: MemeHitTarget | null = null;
@@ -1329,58 +1382,126 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
       }
     }
 
-    if (!matched) {
+    if (matched) {
+      setSelectedTarget({ kind: matched.kind, id: matched.id });
+      if (matched.kind === 'logo') {
+        setActiveTab('brand');
+      } else {
+        setActiveTab('text');
+      }
+
+      let origX = matched.x + matched.w / 2;
+      let origY = matched.y + matched.h / 2;
+      if (matched.kind === 'text') {
+        const item = doc.textLayers.find((l) => l.id === matched.id);
+        if (item) {
+          origX = item.x;
+          origY = item.y;
+        }
+      } else if (matched.kind === 'badge') {
+        const item = doc.badges.find((b) => b.id === matched.id);
+        if (item) {
+          origX = item.x;
+          origY = item.y;
+        }
+      } else if (matched.kind === 'sticker') {
+        const item = doc.stickers.find((sticker) => sticker.id === matched.id);
+        if (item) {
+          origX = item.x;
+          origY = item.y;
+        }
+      }
+
+      dragStateRef.current = {
+        kind: matched.kind,
+        id: matched.id,
+        startCanvasX: pos.nx,
+        startCanvasY: pos.ny,
+        origX,
+        origY,
+        moved: false,
+      };
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Ignore synthetic pointer events in unit tests.
+      }
+      return;
+    }
+
+    const slotIndex = getPhotoSlotAtPosition(pos.nx, pos.ny);
+    const slot = slotIndex >= 0 ? doc.slots[slotIndex] : null;
+    if (!slot || slotIndex < 0) {
       setSelectedTarget(null);
       return;
     }
 
-    setSelectedTarget({ kind: matched.kind, id: matched.id });
-    if (matched.kind === 'logo') {
-      setActiveTab('brand');
-    } else {
-      setActiveTab('text');
-    }
-
-    let origX = matched.x + matched.w / 2;
-    let origY = matched.y + matched.h / 2;
-    if (matched.kind === 'text') {
-      const item = doc.textLayers.find((l) => l.id === matched.id);
-      if (item) {
-        origX = item.x;
-        origY = item.y;
-      }
-    } else if (matched.kind === 'badge') {
-      const item = doc.badges.find((b) => b.id === matched.id);
-      if (item) {
-        origX = item.x;
-        origY = item.y;
-      }
-    } else if (matched.kind === 'sticker') {
-      const item = doc.stickers.find((s) => s.id === matched.id);
-      if (item) {
-        origX = item.x;
-        origY = item.y;
-      }
-    }
-
-    dragStateRef.current = {
-      kind: matched.kind,
-      id: matched.id,
+    setSelectedTarget(null);
+    setActiveTab('photos');
+    photoPointerPositionsRef.current.clear();
+    photoPointerPositionsRef.current.set(event.pointerId, pos);
+    photoGestureRef.current = {
+      slotIndex,
       startCanvasX: pos.nx,
       startCanvasY: pos.ny,
-      origX,
-      origY,
+      origPanX: slot.panX || 0,
+      origPanY: slot.panY || 0,
       moved: false,
+      pinchStartDistance: 0,
+      pinchStartZoom: slot.zoom || 1,
     };
-
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
-      // Ignore synthetic pointer events in unit tests
+      // Ignore synthetic pointer events in unit tests.
     }
   };
 
   const handleCanvasPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const photoGesture = photoGestureRef.current;
+    if (photoGesture && photoPointerPositionsRef.current.has(event.pointerId)) {
+      const pos = getNormalizedPointerPos(event);
+      if (!pos) return;
+      photoPointerPositionsRef.current.set(event.pointerId, pos);
+      const points = Array.from(photoPointerPositionsRef.current.values());
+      const slot = doc.slots[photoGesture.slotIndex];
+      const rect = computeSlotPixelRects(doc)[photoGesture.slotIndex];
+      if (!slot || !rect) return;
+
+      if (points.length >= 2 && photoGesture.pinchStartDistance > 0) {
+        const distance = getPointerDistance(points[0], points[1]);
+        const nextZoom = Math.max(
+          1,
+          Math.min(3, photoGesture.pinchStartZoom * (distance / photoGesture.pinchStartDistance)),
+        );
+        if (Math.abs(nextZoom - (slot.zoom || 1)) > 0.005) {
+          photoGesture.moved = true;
+          handleUpdateSlot(photoGesture.slotIndex, { zoom: nextZoom }, false);
+        }
+      } else if (points.length === 1) {
+        const dxPx = (pos.nx - photoGesture.startCanvasX) * doc.width;
+        const dyPx = (pos.ny - photoGesture.startCanvasY) * doc.height;
+        if (Math.abs(dxPx) < 1 && Math.abs(dyPx) < 1 && !photoGesture.moved) return;
+
+        const imageWidth = Math.max(1, slot.naturalWidth || doc.width);
+        const imageHeight = Math.max(1, slot.naturalHeight || doc.height);
+        const scaleBase = slot.fit === 'contain'
+          ? Math.min(rect.w / imageWidth, rect.h / imageHeight)
+          : Math.max(rect.w / imageWidth, rect.h / imageHeight);
+        const drawWidth = imageWidth * scaleBase * (slot.zoom || 1);
+        const drawHeight = imageHeight * scaleBase * (slot.zoom || 1);
+        const panRangeX = Math.max(rect.w * 0.5, Math.abs(drawWidth - rect.w) * 0.5, 1);
+        const panRangeY = Math.max(rect.h * 0.5, Math.abs(drawHeight - rect.h) * 0.5, 1);
+        const nextPanX = Math.max(-100, Math.min(100, photoGesture.origPanX + (dxPx / panRangeX) * 100));
+        const nextPanY = Math.max(-100, Math.min(100, photoGesture.origPanY + (dyPx / panRangeY) * 100));
+        if (Math.abs(nextPanX - (slot.panX || 0)) > 0.1 || Math.abs(nextPanY - (slot.panY || 0)) > 0.1) {
+          photoGesture.moved = true;
+          handleUpdateSlot(photoGesture.slotIndex, { panX: nextPanX, panY: nextPanY }, false);
+        }
+      }
+      return;
+    }
+
     const drag = dragStateRef.current;
     if (!drag) return;
     const pos = getNormalizedPointerPos(event);
@@ -1413,6 +1534,35 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
   };
 
   const handleCanvasPointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (photoPointerPositionsRef.current.has(event.pointerId)) {
+      photoPointerPositionsRef.current.delete(event.pointerId);
+      const photoGesture = photoGestureRef.current;
+      try {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      } catch {
+        // Ignore synthetic pointer events.
+      }
+
+      if (photoGesture && photoPointerPositionsRef.current.size === 1) {
+        // Continue with one-finger repositioning if one finger lifts after a pinch.
+        const [remaining] = Array.from(photoPointerPositionsRef.current.values());
+        const slot = doc.slots[photoGesture.slotIndex];
+        photoGesture.startCanvasX = remaining.nx;
+        photoGesture.startCanvasY = remaining.ny;
+        photoGesture.origPanX = slot?.panX ?? photoGesture.origPanX;
+        photoGesture.origPanY = slot?.panY ?? photoGesture.origPanY;
+        photoGesture.pinchStartDistance = 0;
+        photoGesture.pinchStartZoom = slot?.zoom ?? photoGesture.pinchStartZoom;
+      } else {
+        photoPointerPositionsRef.current.clear();
+        photoGestureRef.current = null;
+        if (photoGesture?.moved) {
+          mutateDoc((prev) => ({ ...prev }), true);
+        }
+      }
+      return;
+    }
+
     const drag = dragStateRef.current;
     if (!drag) return;
     dragStateRef.current = null;
@@ -1420,7 +1570,7 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     try {
       event.currentTarget.releasePointerCapture(event.pointerId);
     } catch {
-      // Ignore synthetic pointer events
+      // Ignore synthetic pointer events.
     }
     if (drag.moved) {
       mutateDoc((prev) => ({ ...prev }), true);
