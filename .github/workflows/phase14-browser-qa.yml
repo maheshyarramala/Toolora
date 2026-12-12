@@ -31,8 +31,8 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install locked application dependencies
-        run: npm ci
+      - name: Install application dependencies and reconcile the npm lockfile
+        run: npm install --no-audit --no-fund
 
       - name: Install temporary browser test dependencies
         run: npm install --no-save --package-lock=false @playwright/test @axe-core/playwright
