@@ -208,7 +208,7 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     startAngle?: number;
   } | null>(null);
   const drawingGestureRef = useRef<{ pointerId: number; drawing: MemeDrawingLayer } | null>(null);
-  const privacyGestureRef = useRef<{ pointerId: number; mask: MemePrivacyMask } | null>(null);
+  const privacyGestureRef = useRef<{ pointerId: number; startX: number; startY: number; mask: MemePrivacyMask } | null>(null);
   const photoPointerPositionsRef = useRef<Map<number, { nx: number; ny: number }>>(new Map());
   const photoGestureRef = useRef<{
     slotIndex: number;
@@ -1461,7 +1461,7 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
         h: 0,
         intensity: privacyIntensity,
       };
-      privacyGestureRef.current = { pointerId: event.pointerId, mask };
+      privacyGestureRef.current = { pointerId: event.pointerId, startX: pos.nx, startY: pos.ny, mask };
       setPrivacyPreview(mask);
       setSelectedTarget(null);
       try {
@@ -1655,13 +1655,14 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     if (privacyGesture && privacyGesture.pointerId === event.pointerId) {
       const pos = getNormalizedPointerPos(event);
       if (!pos) return;
-      const start = privacyGesture.mask;
+      const startX = privacyGesture.startX;
+      const startY = privacyGesture.startY;
       const next = {
-        ...start,
-        x: Math.max(0, Math.min(start.x, pos.nx)),
-        y: Math.max(0, Math.min(start.y, pos.ny)),
-        w: Math.min(1, Math.abs(pos.nx - start.x)),
-        h: Math.min(1, Math.abs(pos.ny - start.y)),
+        ...privacyGesture.mask,
+        x: Math.max(0, Math.min(startX, pos.nx)),
+        y: Math.max(0, Math.min(startY, pos.ny)),
+        w: Math.min(1, Math.abs(pos.nx - startX)),
+        h: Math.min(1, Math.abs(pos.ny - startY)),
       };
       // When dragging left/up, x/y are the minimum corner and dimensions stay positive.
       privacyGesture.mask = next;
@@ -2338,6 +2339,40 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
                   </label>
                 </>
               )}
+              <span className="mx-1 h-5 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">PRIVACY</span>
+              {(['blur', 'pixelate'] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  aria-pressed={privacyTool === kind}
+                  onClick={() => {
+                    setPrivacyTool((current) => current === kind ? 'none' : kind);
+                    setDrawingTool('select');
+                  }}
+                  className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    privacyTool === kind
+                      ? 'border-rose-600 bg-rose-600 text-white'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                  }`}
+                >
+                  {kind === 'blur' ? 'Blur' : 'Pixelate'}
+                </button>
+              ))}
+              {privacyTool !== 'none' && (
+                <label className="flex min-w-24 items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                  <span>Strength</span>
+                  <input
+                    type="range"
+                    aria-label="Privacy effect strength"
+                    min={1}
+                    max={5}
+                    value={privacyIntensity}
+                    onChange={(event) => setPrivacyIntensity(Number(event.target.value))}
+                    className="w-16 accent-rose-600"
+                  />
+                </label>
+              )}
               <button
                 type="button"
                 disabled={!doc.drawings?.length}
@@ -2345,6 +2380,14 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
                 className="ml-auto rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
               >
                 Clear drawings
+              </button>
+              <button
+                type="button"
+                disabled={!doc.privacyMasks?.length}
+                onClick={() => mutateDoc((prev) => ({ ...prev, privacyMasks: [] }), true)}
+                className="rounded-md border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-40 dark:border-rose-900 dark:text-rose-300"
+              >
+                Clear masks
               </button>
             </div>
           )}
