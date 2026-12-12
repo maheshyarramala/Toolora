@@ -63,6 +63,7 @@ const CalendarGeneratorTool = lazy(() => import('../tools/productivity/CalendarG
 const WorldClockTool = lazy(() => import('../tools/productivity/WorldClockTool'));
 const DailyPlannerTool = lazy(() => import('../tools/productivity/DailyPlannerTool'));
 const AdvancedPdfStudioTool = lazy(() => import('../tools/pdf/AdvancedPdfStudioTool'));
+const PdfRedactionStudioTool = lazy(() => import('../tools/pdf/PdfRedactionStudioTool'));
 const PhotoEditorStudioTool = lazy(() => import('../tools/image/PhotoEditorStudioTool'));
 const MediaStudioTool = lazy(() => import('../tools/media/MediaStudioTool'));
 const DocumentStudioTool = lazy(() => import('../tools/productivity/DocumentStudioTool'));
@@ -1705,6 +1706,39 @@ export const TOOLS_PART_B: ToolDefinition[] = [
     ],
     privacyNote: 'All generators and analyzers run locally in your browser. HTML source, website text, URLs, and metadata are not uploaded or saved automatically.',
     limitationsNote: 'SEO recommendations are general guidance, not ranking guarantees. Search snippet lengths and display vary by search engine and device. The HTML audit checks pasted source only, not rendered pages, JavaScript behavior, backlinks, performance, mobile usability, or live HTTP headers. Keyword density is descriptive, not a target to optimize toward; Flesch readability is an approximate English-only heuristic. JSON-LD validation is structural and is not a replacement for Schema.org or Google Rich Results testing.',
+  },
+
+  {
+    id: 'pdf-redaction-studio',
+    number: 113,
+    name: 'PDF Redaction Studio',
+    slug: 'pdf-redaction-studio',
+    category: 'pdf',
+    shortDescription: 'Permanently redact sensitive PDF content by rebuilding pages as flattened images locally.',
+    description: 'Draw redaction boxes over sensitive information, review every marked page, and export a sanitized image-only PDF. The export rasterizes all pages and applies opaque black pixels before rebuilding the document, removing original selectable text and hidden PDF objects rather than placing a cosmetic overlay.',
+    keywords: ['pdf redaction', 'secure pdf redaction', 'remove sensitive pdf text', 'blackout pdf', 'sanitize pdf', 'flatten pdf'],
+    iconName: 'ShieldCheck',
+    status: 'available',
+    phase: 17,
+    processingMode: 'browser-local',
+    component: PdfRedactionStudioTool,
+    seo: {
+      title: 'PDF Redaction Studio — Permanently Remove Sensitive Content | Toolora',
+      description: 'Redact sensitive PDF content by applying black pixels and rebuilding image-only pages locally. No PDF uploads.',
+    },
+    instructions: [
+      'Open a PDF up to 50 MiB and navigate through its pages.',
+      'Drag over each sensitive area that must be removed. Add boxes to every page where needed.',
+      'Choose 150, 200, or 300 DPI, review all boxes at high zoom, and confirm the destructive export.',
+      'Download and inspect the new flattened PDF before sharing it.',
+    ],
+    faqs: [
+      { question: 'Does this just place a black rectangle over text?', answer: 'No. Export renders each page to pixels, applies opaque black boxes to those pixels, and rebuilds a new PDF from those images. The original text objects are not copied.' },
+      { question: 'Can I still select or search text after redaction?', answer: 'No. Every page is rasterized, so the exported PDF is image-only. Text selection, forms, links, comments, bookmarks, attachments, accessibility tags, and digital signatures are not preserved.' },
+      { question: 'Is this a legal or forensic redaction guarantee?', answer: 'No. Review every page carefully and ensure each box fully covers the intended content. This tool is not a legal certification or substitute for professional review.' },
+    ],
+    privacyNote: 'The source PDF is processed in your browser and is never uploaded. PDF.js renders pages locally and pdf-lib builds the output locally.',
+    limitationsNote: 'Destructive image-only output. All pages are rasterized, even those without redaction boxes. Maximum 100 pages per export and 20 megapixels per page. Searchable text, forms, links, comments, bookmarks, attachments, layers, accessibility tags, and digital signatures are removed. Output may be larger than the source. Encrypted PDFs must first be unlocked. Redaction is not legally certified; inspect the exported PDF before sharing.',
   },
 
 ];
