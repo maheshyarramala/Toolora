@@ -217,55 +217,6 @@ export function MemePhotosPanel({
                   <div className="grid grid-cols-2 gap-2.5">
                     <label className="space-y-0.5 text-[11px]">
                       <span className="flex justify-between text-slate-600 dark:text-slate-300">
-                        <span>Zoom</span>
-                        <span className="font-mono tabular-nums">{slot.zoom.toFixed(2)}×</span>
-                      </span>
-                      <input
-                        type="range"
-                        min={1}
-                        max={3}
-                        step={0.05}
-                        value={slot.zoom}
-                        onChange={(e) => onUpdateSlot(idx, { zoom: Number(e.target.value) }, false)}
-                        onMouseUp={() => onUpdateSlot(idx, {}, true)}
-                        className="w-full accent-blue-600"
-                      />
-                    </label>
-
-                    <label className="space-y-0.5 text-[11px]">
-                      <span className="flex justify-between text-slate-600 dark:text-slate-300">
-                        <span>Pan X</span>
-                        <span className="font-mono tabular-nums">{slot.panX}%</span>
-                      </span>
-                      <input
-                        type="range"
-                        min={-100}
-                        max={100}
-                        value={slot.panX}
-                        onChange={(e) => onUpdateSlot(idx, { panX: Number(e.target.value) }, false)}
-                        onMouseUp={() => onUpdateSlot(idx, {}, true)}
-                        className="w-full accent-blue-600"
-                      />
-                    </label>
-
-                    <label className="space-y-0.5 text-[11px]">
-                      <span className="flex justify-between text-slate-600 dark:text-slate-300">
-                        <span>Pan Y</span>
-                        <span className="font-mono tabular-nums">{slot.panY}%</span>
-                      </span>
-                      <input
-                        type="range"
-                        min={-100}
-                        max={100}
-                        value={slot.panY}
-                        onChange={(e) => onUpdateSlot(idx, { panY: Number(e.target.value) }, false)}
-                        onMouseUp={() => onUpdateSlot(idx, {}, true)}
-                        className="w-full accent-blue-600"
-                      />
-                    </label>
-
-                    <label className="space-y-0.5 text-[11px]">
-                      <span className="flex justify-between text-slate-600 dark:text-slate-300">
                         <span>Brightness</span>
                         <span className="font-mono tabular-nums">
                           {slot.brightness > 0 ? `+${slot.brightness}` : slot.brightness}
