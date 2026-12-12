@@ -138,6 +138,8 @@ export interface MemePhotoSlotState {
   contrast: number; // -50..50
   placeholderColor: string;
   placeholderLabel: string;
+  hidden?: boolean;
+  locked?: boolean;
 }
 
 export interface MemeTextLayer {
@@ -167,6 +169,8 @@ export interface MemeTextLayer {
   /** Optional Video Mode timing (seconds) so captions appear at exact moments */
   startSec?: number;
   endSec?: number;
+  hidden?: boolean;
+  locked?: boolean;
 }
 
 export interface MemeBadgeLayer {
@@ -182,6 +186,8 @@ export interface MemeBadgeLayer {
   paddingX: number;
   paddingY: number;
   accentStripeColor?: string;
+  hidden?: boolean;
+  locked?: boolean;
 }
 
 export interface MemeStickerLayer {
@@ -195,6 +201,8 @@ export interface MemeStickerLayer {
   size: number; // px
   color: string;
   rotation: number; // degrees
+  hidden?: boolean;
+  locked?: boolean;
 }
 
 export type GradientOverlayPreset =
@@ -225,6 +233,8 @@ export interface MemeLogoConfig {
   opacity: number; // 0.1..1
   marginPx: number;
   backdrop: LogoBackdropStyle;
+  hidden?: boolean;
+  locked?: boolean;
 }
 
 export interface MemeFooterBarConfig {
