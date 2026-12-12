@@ -77,8 +77,12 @@ import {
   listCustomMemeTemplates,
   loadCustomMemeTemplate,
   loadMemeBrandKit,
+  loadMemeRecovery,
+  clearMemeRecovery,
+  saveMemeRecovery,
   saveCustomMemeTemplate,
   saveMemeBrandKit,
+  type MemeRecoverySnapshot,
   type SavedMemeTemplateSummary,
 } from '../../services/image/memeStorage';
 import { MemeTemplatesPanel } from '../../components/image/memeMaker/MemeTemplatesPanel';
@@ -179,6 +183,10 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
   const [hasSavedBrandKit, setHasSavedBrandKit] = useState<boolean>(() => Boolean(loadMemeBrandKit()));
   const [brandKitFeedback, setBrandKitFeedback] = useState<string | null>(null);
   const [savedTemplates, setSavedTemplates] = useState<SavedMemeTemplateSummary[]>([]);
+  const [recoverySnapshot, setRecoverySnapshot] = useState<MemeRecoverySnapshot | null>(null);
+  const [recoveryChecked, setRecoveryChecked] = useState(false);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const skipFirstAutosaveRef = useRef(true);
 
   const bestVideoFormat = useMemo(() => getBestVideoExportFormat(), []);
 
@@ -333,6 +341,54 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     return () => {
       active = false;
     };
+  }, []);
+
+  // Offer the previous local draft without silently replacing a fresh project.
+  useEffect(() => {
+    let active = true;
+    void loadMemeRecovery().then((snapshot) => {
+      if (!active) return;
+      setRecoverySnapshot(snapshot);
+      setRecoveryChecked(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Persist document edits locally after a short pause. IndexedDB supports larger
+  // image data URLs than localStorage and survives a page refresh or browser restart.
+  useEffect(() => {
+    if (!recoveryChecked) return;
+    if (skipFirstAutosaveRef.current) {
+      skipFirstAutosaveRef.current = false;
+      return;
+    }
+    setAutoSaveStatus('saving');
+    const timeout = window.setTimeout(() => {
+      void saveMemeRecovery(doc).then((saved) => {
+        setAutoSaveStatus(saved ? 'saved' : 'error');
+        if (saved) setRecoverySnapshot({ savedAt: new Date().toISOString(), state: doc });
+      });
+    }, 800);
+    return () => window.clearTimeout(timeout);
+  }, [doc, recoveryChecked]);
+
+  const handleRestoreRecovery = useCallback(() => {
+    if (!recoverySnapshot) return;
+    draftBaseRef.current = null;
+    setHistory({ past: [], present: recoverySnapshot.state, future: [] });
+    setRecoverySnapshot(null);
+    setMode(recoverySnapshot.state.slots.some((slot) => slot.mediaType === 'video') ? 'video' : 'photo');
+    setExportFeedback('Recovered your previous Meme Maker work.');
+    setAutoSaveStatus('saved');
+    void saveMemeRecovery(recoverySnapshot.state);
+  }, [recoverySnapshot]);
+
+  const handleDismissRecovery = useCallback(() => {
+    setRecoverySnapshot(null);
+    void clearMemeRecovery();
+    setAutoSaveStatus('idle');
   }, []);
 
   // Load saved custom templates list from local IndexedDB on mount
@@ -1995,6 +2051,32 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
 
   return (
     <div className="space-y-4">
+      {recoverySnapshot && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm dark:border-blue-900 dark:bg-blue-950/40">
+          <div>
+            <p className="font-semibold text-blue-900 dark:text-blue-100">Recovered work is available</p>
+            <p className="text-xs text-blue-800 dark:text-blue-200">
+              A previous Meme Maker draft was saved {new Date(recoverySnapshot.savedAt).toLocaleString()}.
+              Restore it to continue where you left off.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={handleRestoreRecovery} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700">
+              Restore draft
+            </button>
+            <button type="button" onClick={handleDismissRecovery} className="rounded-lg border border-blue-300 px-3 py-2 text-xs font-semibold text-blue-900 hover:bg-blue-100 dark:border-blue-800 dark:text-blue-100 dark:hover:bg-blue-900/50">
+              Discard
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="flex items-center justify-end gap-1 text-[11px] text-slate-500 dark:text-slate-400" aria-live="polite">
+        {autoSaveStatus === 'saving' && 'Saving draft…'}
+        {autoSaveStatus === 'saved' && 'Draft saved on this device'}
+        {autoSaveStatus === 'error' && 'Auto-save unavailable — export your work to keep a copy'}
+      </div>
+
       {/* Top Studio Command Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center gap-2">
