@@ -1,5 +1,5 @@
-import { AlertTriangle, ArrowLeft, ArrowRight, Eraser, RotateCcw, ShieldCheck, Undo2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { ArrowLeft, ArrowRight, Eraser, RotateCcw, ShieldCheck, Undo2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { FileUploader, ToolWorkspace } from '../../components/engine';
 import { PdfOutputPreview } from '../../components/pdf/PdfOutputPreview';
 import { PdfPageCanvas } from '../../components/pdf/PdfPageCanvas';
@@ -62,7 +62,7 @@ export default function PdfRedactionStudioTool({ tool }: { tool: ToolDefinition 
     setDraft(null);
   };
   const resetAll = () => { setRectangles([]); setDraft(null); setPreviewBytes(null); setConfirmation(false); };
-  const handleExport = useCallback(() => {
+  const handleExport = () => {
     if (!pdfSource.bytes || !activeFile || validationError) return;
     const bytes = pdfSource.bytes, name = activeFile.name, marked = [...rectangles];
     void lifecycle.startProcessing(async ({ reportProgress, signal }) => {
@@ -74,7 +74,7 @@ export default function PdfRedactionStudioTool({ tool }: { tool: ToolDefinition 
         metadata: { 'Pages flattened': result.pageCount, 'Redaction areas applied': result.redactionCount, 'Render quality': `${result.dpi} DPI (maximum 20 megapixels per page)`, 'Output content': 'Raster-only pages; selectable text and interactive objects removed' },
       })];
     });
-  }, [activeFile, dpi, lifecycle, pdfSource.bytes, rectangles, validationError]);
+  };
   const handleReset = () => { lifecycle.resetWorkspace(); resetAll(); setPageNumber(1); setPageDimensions(null); setPreviewPages(0); };
   const inputPanel = (
     <div className="space-y-4">
