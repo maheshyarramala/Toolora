@@ -4,6 +4,7 @@ import MemeMakerTool from '../tools/image/MemeMakerTool';
 import { MemePhotosPanel } from '../components/image/memeMaker/MemePhotosPanel';
 import { createEmptySlot, MEME_TEMPLATES } from '../services/image/memeTemplates';
 import { MemeLayersPanel } from '../components/image/memeMaker/MemeLayersPanel';
+import { MemeTemplatesPanel } from '../components/image/memeMaker/MemeTemplatesPanel';
 import { getToolBySlug } from '../registry/toolRegistry';
 import { clearMemeBrandKit, loadMemeBrandKit } from '../services/image/memeStorage';
 
@@ -88,6 +89,58 @@ describe('Meme Maker layer manager', () => {
       fireEvent.click(screen.getByRole('button', { name: `Delete ${label}` }));
       expect(onAction).toHaveBeenCalledWith('text', doc.textLayers[0].id, 'delete');
     }
+  });
+});
+
+describe('Meme Maker template discovery', () => {
+  const baseProps = () => ({
+    mode: 'photo' as const,
+    doc: MEME_TEMPLATES[0].createState(),
+    savedTemplates: [],
+    onApplyTemplate: vi.fn(),
+    onChangeSize: vi.fn(),
+    onChangeLayout: vi.fn(),
+    onUpdateDocument: vi.fn(),
+    onSaveCustomTemplate: vi.fn(),
+    onLoadCustomTemplate: vi.fn(),
+    onDeleteCustomTemplate: vi.fn(),
+  });
+
+  it('searches templates by name and filters by language', () => {
+    render(<MemeTemplatesPanel {...baseProps()} />);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search meme templates' }), {
+      target: { value: 'Breaking News Card' },
+    });
+    expect(screen.getByRole('button', { name: /Apply template Breaking News Card/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Apply template .*Telugu News/i })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Search meme templates'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Template language'), { target: { value: 'Telugu' } });
+    expect(screen.getByRole('button', { name: /Apply template .*Telugu News/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Apply template Breaking News Card/i })).not.toBeInTheDocument();
+  });
+
+  it('persists favorites and records recently applied templates locally', () => {
+    localStorage.removeItem('toolora_meme_template_favorites_v1');
+    localStorage.removeItem('toolora_meme_template_recent_v1');
+    const props = baseProps();
+    render(<MemeTemplatesPanel {...props} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Add Breaking News Card to favorites/i }));
+    expect(JSON.parse(localStorage.getItem('toolora_meme_template_favorites_v1') || '[]')).toContain('english-breaking-news');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Favorites' }));
+    expect(screen.getByRole('button', { name: /Apply template Breaking News Card/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Apply template Classic Top\/Bottom Meme/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Favorites' }));
+    fireEvent.click(screen.getByRole('button', { name: /Apply template Breaking News Card/i }));
+    expect(props.onApplyTemplate).toHaveBeenCalledWith(expect.objectContaining({ id: 'english-breaking-news' }));
+    expect(JSON.parse(localStorage.getItem('toolora_meme_template_recent_v1') || '[]')[0]).toBe('english-breaking-news');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Recent' }));
+    expect(screen.getByRole('button', { name: /Apply template Breaking News Card/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Apply template Classic Top\/Bottom Meme/i })).not.toBeInTheDocument();
   });
 });
 
