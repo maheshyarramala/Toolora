@@ -77,15 +77,15 @@ describe('Meme Maker layer manager', () => {
       const label = doc.textLayers[0].text || 'Text';
       fireEvent.click(screen.getByRole('button', { name: `TEXT · ${label}`, exact: true }));
       expect(onSelect).toHaveBeenCalledWith({ kind: 'text', id: doc.textLayers[0].id });
-      fireEvent.click(screen.getByRole('button', { name: new RegExp(`Hide ${label.slice(0, 12)}`) }));
+      fireEvent.click(screen.getByRole('button', { name: `Hide ${label}` }));
       expect(onAction).toHaveBeenCalledWith('text', doc.textLayers[0].id, 'toggle-visible');
-      fireEvent.click(screen.getByRole('button', { name: new RegExp(`Lock ${label.slice(0, 12)}`) }));
+      fireEvent.click(screen.getByRole('button', { name: `Lock ${label}` }));
       expect(onAction).toHaveBeenCalledWith('text', doc.textLayers[0].id, 'toggle-lock');
-      fireEvent.click(screen.getByRole('button', { name: new RegExp(`Move ${label.slice(0, 12)} down`) }));
+      fireEvent.click(screen.getByRole('button', { name: `Move ${label} down` }));
       expect(onAction).toHaveBeenCalledWith('text', doc.textLayers[0].id, 'move-down');
-      fireEvent.click(screen.getByRole('button', { name: new RegExp(`Duplicate ${label.slice(0, 12)}`) }));
+      fireEvent.click(screen.getByRole('button', { name: `Duplicate ${label}` }));
       expect(onAction).toHaveBeenCalledWith('text', doc.textLayers[0].id, 'duplicate');
-      fireEvent.click(screen.getByRole('button', { name: new RegExp(`Delete ${label.slice(0, 12)}`) }));
+      fireEvent.click(screen.getByRole('button', { name: `Delete ${label}` }));
       expect(onAction).toHaveBeenCalledWith('text', doc.textLayers[0].id, 'delete');
     }
   });
