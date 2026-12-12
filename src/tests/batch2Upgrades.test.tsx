@@ -51,10 +51,10 @@ describe('Batch 2 — High-Demand Everyday Upgrades', () => {
       const targetBtn = screen.getByRole('tab', { name: /target size \(kb\)/i });
       fireEvent.click(targetBtn);
 
-      expect(screen.getByText(/20 KB/i)).toBeTruthy();
-      expect(screen.getByText(/50 KB/i)).toBeTruthy();
-      expect(screen.getByText(/100 KB/i)).toBeTruthy();
-      expect(screen.getByText(/200 KB/i)).toBeTruthy();
+      expect(screen.getByRole('button', { name: /≤ 20 KB/i })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /≤ 50 KB/i })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /≤ 100 KB/i })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /≤ 200 KB/i })).toBeTruthy();
     });
   });
 
