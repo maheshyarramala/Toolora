@@ -34,6 +34,8 @@ import {
   type MemeBadgeLayer,
   type MemeBrandKit,
   type MemeDocumentState,
+  type MemeDrawingKind,
+  type MemeDrawingLayer,
   type MemeFooterBarConfig,
   type MemeLogoConfig,
   type MemeNewsTickerConfig,
@@ -158,6 +160,10 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
   const [isCopying, setIsCopying] = useState<boolean>(false);
   const [copiedJustNow, setCopiedJustNow] = useState<boolean>(false);
   const [showSafeZone, setShowSafeZone] = useState<boolean>(false);
+  const [drawingTool, setDrawingTool] = useState<'select' | MemeDrawingKind>('select');
+  const [drawingColor, setDrawingColor] = useState('#ef4444');
+  const [drawingWidth, setDrawingWidth] = useState(8);
+  const [drawingPreview, setDrawingPreview] = useState<MemeDrawingLayer | null>(null);
   const [snapGuides, setSnapGuides] = useState<{ vertical?: boolean; horizontal?: boolean } | null>(
     null,
   );
@@ -197,6 +203,7 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     startDistance?: number;
     startAngle?: number;
   } | null>(null);
+  const drawingGestureRef = useRef<{ pointerId: number; drawing: MemeDrawingLayer } | null>(null);
   const photoPointerPositionsRef = useRef<Map<number, { nx: number; ny: number }>>(new Map());
   const photoGestureRef = useRef<{
     slotIndex: number;
@@ -395,6 +402,7 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
       videoCache: videoCacheRef.current,
       currentTimeSec: mode === 'video' ? currentTimeSec : undefined,
       selectedTarget,
+      draftDrawing: drawingPreview,
       showPlaceholders: true,
       snapGuides,
       showSafeZone,
@@ -410,6 +418,7 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
   }, [
     doc,
     selectedTarget,
+    drawingPreview,
     fontRevision,
     snapGuides,
     showSafeZone,
@@ -1435,6 +1444,25 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     const pos = getNormalizedPointerPos(event);
     if (!pos) return;
 
+    if (drawingTool !== 'select' && mode === 'photo') {
+      const drawing: MemeDrawingLayer = {
+        id: generateLayerId('draw'),
+        kind: drawingTool,
+        points: [{ x: pos.nx, y: pos.ny }],
+        color: drawingColor,
+        width: drawingWidth,
+      };
+      drawingGestureRef.current = { pointerId: event.pointerId, drawing };
+      setDrawingPreview(drawing);
+      setSelectedTarget(null);
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Ignore synthetic pointer events in unit tests.
+      }
+      return;
+    }
+
     // A second finger on the same photo starts a natural pinch gesture.
     const activePhotoGesture = photoGestureRef.current;
     if (activePhotoGesture && photoPointerPositionsRef.current.size === 1) {
@@ -1595,6 +1623,23 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
   };
 
   const handleCanvasPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const drawingGesture = drawingGestureRef.current;
+    if (drawingGesture && drawingGesture.pointerId === event.pointerId) {
+      const pos = getNormalizedPointerPos(event);
+      if (!pos) return;
+      const points = drawingGesture.drawing.points;
+      if (drawingGesture.drawing.kind === 'pen' || drawingGesture.drawing.kind === 'highlight') {
+        const previous = points[points.length - 1];
+        if (previous && Math.hypot(pos.nx - previous.x, pos.ny - previous.y) < 0.001) return;
+        points.push(pos);
+      } else {
+        if (points.length === 1) points.push(pos);
+        else points[1] = pos;
+      }
+      setDrawingPreview({ ...drawingGesture.drawing, points: [...points] });
+      return;
+    }
+
     const photoGesture = photoGestureRef.current;
     if (photoGesture && photoPointerPositionsRef.current.has(event.pointerId)) {
       const pos = getNormalizedPointerPos(event);
@@ -1689,6 +1734,27 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
   };
 
   const handleCanvasPointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const drawingGesture = drawingGestureRef.current;
+    if (drawingGesture && drawingGesture.pointerId === event.pointerId) {
+      drawingGestureRef.current = null;
+      setDrawingPreview(null);
+      try {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      } catch {
+        // Ignore synthetic pointer events.
+      }
+      const points = drawingGesture.drawing.points;
+      if (points.length >= 2) {
+        const first = points[0];
+        const last = points[points.length - 1];
+        if (first && last && Math.hypot(last.x - first.x, last.y - first.y) > 0.002) {
+          const finished = { ...drawingGesture.drawing, points: [...points] };
+          mutateDoc((prev) => ({ ...prev, drawings: [...(prev.drawings ?? []), finished] }), true);
+        }
+      }
+      return;
+    }
+
     if (photoPointerPositionsRef.current.has(event.pointerId)) {
       photoPointerPositionsRef.current.delete(event.pointerId);
       const photoGesture = photoGestureRef.current;
