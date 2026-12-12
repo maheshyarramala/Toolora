@@ -2221,6 +2221,72 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
             </div>
           </div>
 
+          {mode === 'photo' && (
+            <div
+              role="toolbar"
+              aria-label="Drawing tools"
+              className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900"
+            >
+              <span className="mr-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">DRAW</span>
+              {([
+                ['select', 'Select'],
+                ['pen', 'Pen'],
+                ['arrow', 'Arrow'],
+                ['circle', 'Circle'],
+                ['rectangle', 'Rectangle'],
+                ['highlight', 'Highlighter'],
+              ] as const).map(([kind, label]) => (
+                <button
+                  key={kind}
+                  type="button"
+                  aria-pressed={drawingTool === kind}
+                  onClick={() => setDrawingTool(kind)}
+                  className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    drawingTool === kind
+                      ? 'border-blue-600 bg-blue-600 text-white'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+              {drawingTool !== 'select' && (
+                <>
+                  <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                    <span>Color</span>
+                    <input
+                      type="color"
+                      aria-label="Drawing color"
+                      value={drawingColor}
+                      onChange={(event) => setDrawingColor(event.target.value)}
+                      className="h-7 w-9 cursor-pointer rounded border border-slate-300 bg-transparent dark:border-slate-700"
+                    />
+                  </label>
+                  <label className="flex min-w-24 items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                    <span>Size</span>
+                    <input
+                      type="range"
+                      aria-label="Drawing thickness"
+                      min={2}
+                      max={28}
+                      value={drawingWidth}
+                      onChange={(event) => setDrawingWidth(Number(event.target.value))}
+                      className="w-16 accent-blue-600"
+                    />
+                  </label>
+                </>
+              )}
+              <button
+                type="button"
+                disabled={!doc.drawings?.length}
+                onClick={() => mutateDoc((prev) => ({ ...prev, drawings: [] }), true)}
+                className="ml-auto rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
+              >
+                Clear drawings
+              </button>
+            </div>
+          )}
+
           {/* Interactive Canvas Container with File Drop */}
           <div
             onDragOver={(e) => {
