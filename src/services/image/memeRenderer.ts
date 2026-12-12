@@ -11,6 +11,7 @@ import {
   type MemeBadgeLayer,
   type MemeDocumentState,
   type MemeDrawingLayer,
+  type MemePrivacyMask,
   type MemeLogoConfig,
   type MemePhotoSlotState,
   type MemeStickerLayer,
@@ -46,6 +47,7 @@ export interface MemeRenderOptions {
   snapGuides?: { vertical?: boolean; horizontal?: boolean } | null;
   showSafeZone?: boolean;
   draftDrawing?: MemeDrawingLayer | null;
+  draftPrivacyMask?: MemePrivacyMask | null;
 }
 
 export interface HighlightedTextSegment {
@@ -1062,6 +1064,59 @@ function drawMemeDrawing(
   ctx.restore();
 }
 
+function drawMemePrivacyMask(
+  ctx: CanvasRenderingContext2D,
+  doc: MemeDocumentState,
+  mask: MemePrivacyMask,
+): void {
+  const x = Math.max(0, Math.round(mask.x * doc.width));
+  const y = Math.max(0, Math.round(mask.y * doc.height));
+  const right = Math.min(doc.width, Math.round((mask.x + mask.w) * doc.width));
+  const bottom = Math.min(doc.height, Math.round((mask.y + mask.h) * doc.height));
+  const width = right - x;
+  const height = bottom - y;
+  if (width < 2 || height < 2) return;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, width, height);
+  ctx.clip();
+
+  try {
+    const source = document.createElement('canvas');
+    source.width = doc.width;
+    source.height = doc.height;
+    const sourceCtx = source.getContext('2d');
+    if (!sourceCtx) throw new Error('Privacy mask canvas unavailable');
+    sourceCtx.drawImage(ctx.canvas, 0, 0);
+
+    if (mask.mode === 'blur') {
+      ctx.filter = `blur(${Math.max(6, mask.intensity * 5)}px)`;
+      ctx.drawImage(source, 0, 0);
+      ctx.filter = 'none';
+    } else {
+      const blockSize = Math.max(5, 4 + mask.intensity * 4);
+      const pixelated = document.createElement('canvas');
+      pixelated.width = Math.max(1, Math.ceil(doc.width / blockSize));
+      pixelated.height = Math.max(1, Math.ceil(doc.height / blockSize));
+      const pixelCtx = pixelated.getContext('2d');
+      if (!pixelCtx) throw new Error('Pixelation canvas unavailable');
+      pixelCtx.imageSmoothingEnabled = true;
+      pixelCtx.drawImage(source, 0, 0, pixelated.width, pixelated.height);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(pixelated, 0, 0, doc.width, doc.height);
+      ctx.imageSmoothingEnabled = true;
+    }
+  } catch {
+    // Privacy is fail-closed: if a browser cannot process the effect, hide the
+    // selected region with an opaque cover rather than accidentally exporting it.
+    ctx.filter = 'none';
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(x, y, width, height);
+  }
+  ctx.restore();
+}
+
 export async function renderMemeDocumentToCanvas(
   canvas: HTMLCanvasElement,
   doc: MemeDocumentState,
@@ -1163,6 +1218,10 @@ export async function renderMemeDocumentToCanvas(
   if (logoHit) {
     hitTargets.push(logoHit);
   }
+
+  // Privacy masks are deliberately applied last so they also cover captions and logos.
+  for (const mask of doc.privacyMasks ?? []) drawMemePrivacyMask(ctx, doc, mask);
+  if (options.draftPrivacyMask) drawMemePrivacyMask(ctx, doc, options.draftPrivacyMask);
 
   // 6. Optional Instagram / Story Safe-Zone Guides (never exported)
   if (options.showSafeZone) {
