@@ -225,10 +225,12 @@ export function LineItemsEditor({
   items,
   currency,
   onChange,
+  showLineTax = false,
 }: {
   items: DocumentLineItem[];
   currency: CurrencyCode;
   onChange: (next: DocumentLineItem[]) => void;
+  showLineTax?: boolean;
 }) {
   const handleAdd = () => {
     onChange([
@@ -278,7 +280,7 @@ export function LineItemsEditor({
               key={item.id}
               className="grid grid-cols-12 items-center gap-2 rounded-lg border border-slate-100 bg-slate-50/70 p-2 dark:border-slate-800 dark:bg-slate-950/40"
             >
-              <div className="col-span-12 sm:col-span-5">
+              <div className={showLineTax ? 'col-span-12 sm:col-span-4' : 'col-span-12 sm:col-span-5'}>
                 <input
                   type="text"
                   value={item.description}
@@ -314,7 +316,28 @@ export function LineItemsEditor({
                   className="min-h-[34px] w-full rounded-md border border-slate-200 bg-white px-2 text-right font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 />
               </div>
-              <div className="col-span-3 sm:col-span-2 text-right font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">
+              {showLineTax && (
+                <div className="col-span-4 sm:col-span-2">
+                  <select
+                    aria-label={`Line item ${idx + 1} GST rate`}
+                    value={item.taxRatePercent === undefined ? '' : String(item.taxRatePercent)}
+                    onChange={(e) =>
+                      handleUpdate(idx, {
+                        taxRatePercent: e.target.value === '' ? undefined : Number(e.target.value),
+                      })
+                    }
+                    className="min-h-[34px] w-full rounded-md border border-slate-200 bg-white px-1.5 font-mono text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  >
+                    <option value="">Doc %</option>
+                    <option value="0">0%</option>
+                    <option value="5">5%</option>
+                    <option value="12">12%</option>
+                    <option value="18">18%</option>
+                    <option value="28">28%</option>
+                  </select>
+                </div>
+              )}
+              <div className={showLineTax ? 'col-span-3 sm:col-span-1 text-right font-mono text-xs font-semibold text-slate-800 dark:text-slate-200' : 'col-span-3 sm:col-span-2 text-right font-mono text-xs font-semibold text-slate-800 dark:text-slate-200'}>
                 {formatMoneyFromMinor(lineTotalMinor, currency)}
               </div>
               <div className="col-span-1 flex justify-end">

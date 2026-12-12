@@ -1,3 +1,5 @@
+import DOMPurify from 'dompurify';
+import { Monitor, Smartphone, Tablet } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { CodeExportBlock, DesignHistoryBar } from '../../components/design/DesignShared';
 import { ToolWorkspace } from '../../components/engine/ToolWorkspace';
@@ -36,6 +38,8 @@ const INITIAL_BUTTON: ButtonDesignConfig = {
   shadow: true,
   focusRingColor: '#6366F1',
 };
+
+const SAMPLE_SVG_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>`;
 
 const BUTTON_PRESETS: { name: string; cfg: ButtonDesignConfig }[] = [
   { name: 'Primary Indigo', cfg: INITIAL_BUTTON },
@@ -85,6 +89,29 @@ export default function CssButtonGeneratorTool({ tool }: { tool: ToolDefinition 
   const { state, set, undo, redo, reset, canUndo, canRedo } =
     useHistoryState<ButtonDesignConfig>(INITIAL_BUTTON);
   const [previewState, setPreviewState] = useState<'default' | 'hover' | 'focus'>('default');
+  const [viewportMode, setViewportMode] = useState<'mobile' | 'tablet' | 'desktop'>('desktop');
+  const [rawSvgIcon, setRawSvgIcon] = useState(SAMPLE_SVG_ICON);
+
+  const sanitizedSvgInfo = useMemo(() => {
+    const trimmed = rawSvgIcon.trim();
+    if (!trimmed) {
+      return { clean: '', dataUrl: '', elementCount: 0, bytes: 0, strippedUnsafe: false };
+    }
+    const clean = DOMPurify.sanitize(trimmed, {
+      USE_PROFILES: { svg: true },
+      FORBID_TAGS: ['script', 'foreignObject'],
+    }).trim();
+    const hasSvgRoot = /^<svg[\s>]/i.test(clean);
+    const elementMatches = clean.match(/<[a-zA-Z][\w:-]*/g);
+    const strippedUnsafe = /<script|on\w+\s*=|javascript:/i.test(trimmed);
+    return {
+      clean: hasSvgRoot ? clean : '',
+      dataUrl: hasSvgRoot ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(clean)}` : '',
+      elementCount: hasSvgRoot ? (elementMatches ? elementMatches.length : 0) : 0,
+      bytes: new TextEncoder().encode(clean).length,
+      strippedUnsafe,
+    };
+  }, [rawSvgIcon]);
 
   const contrast = useMemo(() => {
     const fg = parseColorString(state.textColor) ?? { r: 255, g: 255, b: 255, a: 1 };
@@ -134,6 +161,9 @@ export default function CssButtonGeneratorTool({ tool }: { tool: ToolDefinition 
     [state],
   );
 
+  const previewFrameWidth =
+    viewportMode === 'mobile' ? 'max-w-[375px]' : viewportMode === 'tablet' ? 'max-w-[768px]' : 'max-w-full';
+
   return (
     <ToolWorkspace tool={tool} hideResetButton>
       <div className="space-y-5">
@@ -162,44 +192,75 @@ export default function CssButtonGeneratorTool({ tool }: { tool: ToolDefinition 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Interactive Preview */}
           <div className="space-y-3 lg:col-span-6">
-            <div className="flex h-64 flex-col items-center justify-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-6 dark:border-slate-800 dark:bg-slate-950/60">
-              <button
-                type="button"
-                aria-label="Live button preview"
-                style={{
-                  padding: `${state.paddingY}px ${state.paddingX}px`,
-                  fontSize: `${state.fontSize}px`,
-                  fontWeight: state.fontWeight,
-                  color: state.textColor,
-                  backgroundColor:
-                    previewState === 'hover' ? state.hoverBgColor : state.bgColor,
-                  border: `${state.borderWidth}px solid ${state.borderColor}`,
-                  borderRadius: `${state.borderRadius}px`,
-                  boxShadow: state.shadow ? '0 4px 14px rgba(15, 23, 42, 0.16)' : 'none',
-                  outline: previewState === 'focus' ? `3px solid ${state.focusRingColor}` : 'none',
-                  outlineOffset: previewState === 'focus' ? '2px' : undefined,
-                  transform: previewState === 'hover' ? 'translateY(-1px)' : undefined,
-                  transition: 'all 150ms ease',
-                }}
-              >
-                {state.label || 'Button'}
-              </button>
-
-              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs dark:border-slate-700 dark:bg-slate-900">
-                {(['default', 'hover', 'focus'] as const).map((st) => (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900/70">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                Responsive Viewport Frame
+              </span>
+              <div className="inline-flex rounded-lg border border-slate-200 p-0.5 text-xs dark:border-slate-700">
+                {[
+                  { id: 'mobile' as const, label: '375px', Icon: Smartphone },
+                  { id: 'tablet' as const, label: '768px', Icon: Tablet },
+                  { id: 'desktop' as const, label: '100%', Icon: Monitor },
+                ].map(({ id, label, Icon }) => (
                   <button
-                    key={st}
+                    key={id}
                     type="button"
-                    onClick={() => setPreviewState(st)}
-                    className={`min-h-[30px] rounded-md px-3 font-semibold capitalize ${
-                      previewState === st
+                    onClick={() => setViewportMode(id)}
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold ${
+                      viewportMode === id
                         ? 'bg-indigo-600 text-white'
                         : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    {st} State
+                    <Icon className="h-3 w-3" />
+                    {label}
                   </button>
                 ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60">
+              <div
+                className={`mx-auto flex h-60 w-full flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-slate-300 bg-white/80 p-5 transition-all dark:border-slate-700 dark:bg-slate-900/60 ${previewFrameWidth}`}
+              >
+                <button
+                  type="button"
+                  aria-label="Live button preview"
+                  style={{
+                    padding: `${state.paddingY}px ${state.paddingX}px`,
+                    fontSize: `${state.fontSize}px`,
+                    fontWeight: state.fontWeight,
+                    color: state.textColor,
+                    backgroundColor:
+                      previewState === 'hover' ? state.hoverBgColor : state.bgColor,
+                    border: `${state.borderWidth}px solid ${state.borderColor}`,
+                    borderRadius: `${state.borderRadius}px`,
+                    boxShadow: state.shadow ? '0 4px 14px rgba(15, 23, 42, 0.16)' : 'none',
+                    outline: previewState === 'focus' ? `3px solid ${state.focusRingColor}` : 'none',
+                    outlineOffset: previewState === 'focus' ? '2px' : undefined,
+                    transform: previewState === 'hover' ? 'translateY(-1px)' : undefined,
+                    transition: 'all 150ms ease',
+                  }}
+                >
+                  {state.label || 'Button'}
+                </button>
+
+                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs dark:border-slate-700 dark:bg-slate-900">
+                  {(['default', 'hover', 'focus'] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setPreviewState(st)}
+                      className={`min-h-[30px] rounded-md px-3 font-semibold capitalize ${
+                        previewState === st
+                          ? 'bg-indigo-600 text-white'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {st} State
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -288,6 +349,50 @@ export default function CssButtonGeneratorTool({ tool }: { tool: ToolDefinition 
                 />
                 Include Elevation Shadow
               </label>
+            </div>
+          </div>
+        </div>
+
+        {/* Sanitized SVG Icon Inspector & Preview */}
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/70">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+                Sanitized SVG Icon Inspector
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Paste SVG icon markup to strip active scripts/handlers via DOMPurify and preview safely as an image data URI.
+              </p>
+            </div>
+            <div className="flex items-center gap-3 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+              <span>{sanitizedSvgInfo.elementCount} elements</span>
+              <span>{sanitizedSvgInfo.bytes} B</span>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+            <textarea
+              aria-label="SVG icon markup input"
+              rows={4}
+              value={rawSvgIcon}
+              onChange={(e) => setRawSvgIcon(e.target.value)}
+              placeholder="<svg ...>...</svg>"
+              className="rounded-lg border border-slate-200 bg-white p-2.5 font-mono text-xs lg:col-span-9 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            />
+            <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-4 lg:col-span-3 dark:border-slate-800 dark:bg-slate-950/50">
+              {sanitizedSvgInfo.dataUrl ? (
+                <img
+                  src={sanitizedSvgInfo.dataUrl}
+                  alt="Sanitized SVG icon preview"
+                  className="h-12 w-12 object-contain"
+                />
+              ) : (
+                <span className="text-xs text-slate-400">No valid SVG</span>
+              )}
+              {sanitizedSvgInfo.strippedUnsafe && (
+                <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+                  Unsafe scripts/handlers stripped
+                </span>
+              )}
             </div>
           </div>
         </div>

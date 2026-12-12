@@ -272,7 +272,7 @@ export default function JsonToCsvTool({ tool }: { tool: ToolDefinition }) {
                   setExcludedColumns([]);
                 }}
                 placeholder={'[\n  { "id": "001", "name": "Aarav Patel", "city": "Bengaluru" }\n]'}
-                className="flex-1 rounded-xl border border-slate-200 bg-slate-50/70 p-3 font-mono text-xs text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                className="flex-1 rounded-xl border border-slate-200 bg-slate-50/70 p-3 font-mono text-xs text-slate-800 focus:border-indigo-500 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:bg-slate-900 dark:focus:text-slate-100"
               />
             </div>
 

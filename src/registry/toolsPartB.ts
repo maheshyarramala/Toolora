@@ -58,6 +58,7 @@ const UnitConverterTool = lazy(() => import('../tools/productivity/UnitConverter
 const CurrencyCalculatorTool = lazy(() => import('../tools/productivity/CurrencyCalculatorTool'));
 const StopwatchTool = lazy(() => import('../tools/productivity/StopwatchTool'));
 const CountdownTimerTool = lazy(() => import('../tools/productivity/CountdownTimerTool'));
+const PassportPhotoMakerTool = lazy(() => import('../tools/image/PassportPhotoMakerTool'));
 const DateCalculatorTool = lazy(() => import('../tools/productivity/DateCalculatorTool'));
 const CalendarGeneratorTool = lazy(() => import('../tools/productivity/CalendarGeneratorTool'));
 const WorldClockTool = lazy(() => import('../tools/productivity/WorldClockTool'));
@@ -65,9 +66,14 @@ const DailyPlannerTool = lazy(() => import('../tools/productivity/DailyPlannerTo
 const AdvancedPdfStudioTool = lazy(() => import('../tools/pdf/AdvancedPdfStudioTool'));
 const PdfRedactionStudioTool = lazy(() => import('../tools/pdf/PdfRedactionStudioTool'));
 const PhotoEditorStudioTool = lazy(() => import('../tools/image/PhotoEditorStudioTool'));
+const MemeMakerTool = lazy(() => import('../tools/image/MemeMakerTool'));
 const MediaStudioTool = lazy(() => import('../tools/media/MediaStudioTool'));
 const DocumentStudioTool = lazy(() => import('../tools/productivity/DocumentStudioTool'));
 const AdvancedDataStudioTool = lazy(() => import('../tools/data/AdvancedDataStudioTool'));
+const ExcelToWordTool = lazy(() => import('../tools/data/ExcelToWordTool'));
+const ExcelCsvToJsonHtmlTool = lazy(() => import('../tools/data/ExcelCsvToJsonHtmlTool'));
+const WordImagesToPdfTool = lazy(() => import('../tools/pdf/WordImagesToPdfTool'));
+const PdfToWordTextTool = lazy(() => import('../tools/pdf/PdfToWordTextTool'));
 const WebsiteSeoStudioTool = lazy(() => import('../tools/seo/WebsiteSeoStudioTool'));
 
 // Phase 9 — Media Tools (#89–#93)
@@ -1598,24 +1604,24 @@ export const TOOLS_PART_B: ToolDefinition[] = [
     name: 'Document Studio',
     slug: 'document-studio',
     category: 'productivity',
-    shortDescription: 'Create, import, edit, preview, and export polished text documents locally.',
+    shortDescription: 'Create, import, edit, preview, and export polished Word, Markdown, and PDF documents locally.',
     description:
-      'A browser-local writing workspace with formal letter, report, meeting notes, and resume templates; Markdown editing; sanitized live preview; text, Markdown, and HTML export; and browser print-to-PDF output.',
-    keywords: ['document studio', 'document editor', 'write document', 'markdown editor', 'letter template', 'report template', 'meeting notes', 'resume builder', 'text document'],
+      'A browser-local writing workspace with formal letter, report, meeting notes, and resume templates; Markdown editing; sanitized live preview; Word (.docx), Markdown, text, HTML, and direct PDF export.',
+    keywords: ['document studio', 'document editor', 'write document', 'markdown editor', 'docx editor', 'word editor', 'letter template', 'report template', 'meeting notes', 'resume builder', 'text document'],
     iconName: 'FileText',
     status: 'available',
     phase: 13,
     processingMode: 'browser-local',
     component: DocumentStudioTool,
     seo: {
-      title: 'Document Studio — Create & Export Documents Free | Toolora',
-      description: 'Write and format letters, reports, meeting notes, and resumes with a private browser-local document editor.',
+      title: 'Document Studio — Create & Export Word, Markdown & PDF Documents Free | Toolora',
+      description: 'Write, import, and export Word (.docx), Markdown, HTML, and PDF documents privately in your browser.',
     },
     instructions: [
       'Start with a blank document or choose a letter, report, meeting notes, or resume template.',
-      'Import a .txt, .md, .markdown, .html, or .htm file up to 5 MB, or write directly using Markdown syntax.',
-      'Edit the title, page size, font family, and font size while checking the live sanitized preview.',
-      'Export Markdown, plain text, or standalone HTML, or choose Print / Save PDF to use your browser print dialog.',
+      'Import a .docx (up to 10 MB), .txt, .md, .markdown, .html, or .htm file, or write directly using Markdown syntax.',
+      'Edit the title, page size, font family, and font size while checking the live formatted preview.',
+      'Export directly as Word (.docx), PDF, Markdown, plain text, or standalone HTML, or open the print dialog.',
     ],
     faqs: [
       {
@@ -1624,16 +1630,16 @@ export const TOOLS_PART_B: ToolDefinition[] = [
       },
       {
         question: 'Can I create a PDF?',
-        answer: 'Yes. Choose Print / Save PDF and select Save as PDF in your browser print dialog. Page size and typography settings are applied to the print view.',
+        answer: 'Yes. Click Download PDF for direct browser-generated PDF export, or use Print / Save PDF for custom browser print settings.',
       },
       {
         question: 'Can I open and save Microsoft Word DOCX files?',
-        answer: 'Not in this version. Import supports text, Markdown, and HTML; export supports Markdown, plain text, and HTML, plus browser print-to-PDF.',
+        answer: 'Yes. Document Studio imports structured headings, paragraphs, lists, and tables from .docx files locally and exports formatted .docx files ready for Word, Google Docs, and LibreOffice.',
       },
     ],
     privacyNote: ACTIVE_PRODUCTIVITY_PRIVACY_NOTE,
     limitationsNote:
-      'This version is a Markdown-based document editor, not a full word processor. DOCX import/export, embedded images, tracked changes, collaborative editing, and precise pagination are not supported. PDF output uses the browser print dialog.',
+      'Document Studio focuses on clean structured documents (headings, paragraphs, lists, and tables). Complex multi-column Word layouts, tracked changes, embedded macros, and real-time multi-user editing are not supported.',
   },
 
   {
@@ -1739,6 +1745,297 @@ export const TOOLS_PART_B: ToolDefinition[] = [
     ],
     privacyNote: 'The source PDF is processed in your browser and is never uploaded. PDF.js renders pages locally and pdf-lib builds the output locally.',
     limitationsNote: 'Destructive image-only output. All pages are rasterized, even those without redaction boxes. Maximum 100 pages per export and 20 megapixels per page. Searchable text, forms, links, comments, bookmarks, attachments, layers, accessibility tags, and digital signatures are removed. Output may be larger than the source. Encrypted PDFs must first be unlocked. Redaction is not legally certified; inspect the exported PDF before sharing.',
+  },
+
+  {
+    id: 'meme-maker',
+    number: 114,
+    name: 'Meme Maker',
+    slug: 'meme-maker',
+    category: 'image',
+    shortDescription: 'Create photo & video memes, collages, Telugu/English news cards with scrolling tickers, and branded social reels.',
+    description: 'Design viral photo memes, video memes (MP4/WebM/GIF), multi-panel collages (1 to 6 slots), Breaking News cards with animated scrolling Telugu/English tickers, and Facebook/Instagram Info posts. Features 22 pre-loaded photo & video templates, 8 Telugu fonts and 7 English creator fonts, offline English-to-Telugu typing, timed video captions, background music/SFX mixing, page logo watermarking, reusable local Brand Kits, and HD PNG/JPEG/WebP/Video/GIF export.',
+    keywords: [
+      'meme maker',
+      'video meme maker',
+      'telugu meme maker',
+      'telugu video meme template',
+      'telugu news template',
+      'instagram reel meme generator',
+      'facebook news card maker',
+      'photo collage meme',
+      'scrolling news ticker video',
+      'telugu fonts poster maker',
+      'logo watermark meme',
+    ],
+    iconName: 'Sparkles',
+    status: 'available',
+    phase: 18,
+    popular: true,
+    processingMode: 'browser-local',
+    component: MemeMakerTool,
+    seo: {
+      title: 'Meme Maker — Telugu & English Photo + Video Memes, Collages & News Cards | Toolora',
+      description: 'Create Facebook & Instagram photo memes, video memes with pre-loaded Telugu templates, scrolling news tickers, collages, and branded posts locally in your browser.',
+    },
+    instructions: [
+      'Switch between Photo Mode and Video Mode, then pick from 22 ready-made Meme, Video Reel, Breaking News, or Info Card templates (Telugu, English, or Bilingual).',
+      'Upload 1 to 6 photos or MP4/WebM/MOV video clips into collage slots (or drop media onto the canvas) and adjust zoom, pan, fit, trim, and clip audio.',
+      'Customize Telugu or English captions (with offline English-to-Telugu phonetic typing), set caption timing or animated scrolling news tickers, add callout stickers, and drag overlays on canvas.',
+      'Upload your page logo, enable the social footer bar, save your Brand Kit locally, and export as HD PNG/JPEG/WebP, MP4/WebM Video, or Animated GIF.',
+    ],
+    faqs: [
+      {
+        question: 'Does Meme Maker support both Photo Memes and Video Memes with pre-loaded templates?',
+        answer: 'Yes. Switch to Video Mode to pick from 6 pre-loaded Telugu & English video templates (9:16 Viral Reel, Breaking News with animated scrolling ticker, Split Reaction Duet, Cinema Hype Reel, Cricket Highlight, and WhatsApp Status), drop in MP4/WebM/MOV clips or photos, and export locally as Video or Animated GIF.',
+      },
+      {
+        question: 'Does Meme Maker support Telugu fonts properly without cutting off vowel signs?',
+        answer: 'Yes. It loads 8 curated Telugu fonts (Ramabhadra, Noto Sans Telugu, Baloo Tammudu 2, Anek Telugu, Mandali, Noto Serif Telugu, Tiro Telugu, and Mallanna) with generous Telugu-safe line height so matras and conjuncts render cleanly.',
+      },
+      {
+        question: 'Can I save my page logo and social handle for future posts?',
+        answer: 'Yes. Use the Brand Kit button in the Logo & Brand tab to save your logo, page name, handle, and colors locally in your browser so you can apply them to any template in one click.',
+      },
+      {
+        question: 'Are my photos, video clips, or logos uploaded to a server?',
+        answer: 'No. Every photo, video clip, audio track, logo, and exported file is processed 100% locally on your device using HTML5 Canvas, Web Audio, and MediaRecorder.',
+      },
+    ],
+    privacyNote: 'Runs 100% locally in your browser using HTML5 Canvas, Web Audio, and MediaRecorder. Photos, videos, audio tracks, logos, Brand Kits, and custom templates stay strictly on your device and are never uploaded.',
+    limitationsNote: 'Video export runs in real time locally up to 60 seconds using browser MediaRecorder (MP4 or WebM depending on browser codec support); Animated GIF export is capped at 10 seconds. Telugu and English web fonts load from Google Fonts when online and fall back to system fonts offline.',
+  },
+
+  {
+    id: 'excel-to-word',
+    number: 115,
+    name: 'Excel to Word',
+    slug: 'excel-to-word',
+    category: 'data',
+    shortDescription: 'Convert Excel (.xlsx / .xls) and CSV spreadsheets into formatted Microsoft Word (.docx) tables locally.',
+    description: 'Transform multi-sheet Excel workbooks or CSV files into clean, editable Microsoft Word (.docx) documents directly in your browser. Choose specific worksheets, portrait or landscape orientation, header themes, alternating row shading, repeating table headers across pages, and display values or raw formulas.',
+    keywords: [
+      'excel to word',
+      'xlsx to docx',
+      'spreadsheet to word',
+      'csv to docx',
+      'excel table to word document',
+      'convert excel to docx online',
+    ],
+    iconName: 'FileSpreadsheet',
+    status: 'available',
+    phase: 18,
+    popular: true,
+    processingMode: 'browser-local',
+    component: ExcelToWordTool,
+    seo: {
+      title: 'Excel to Word Converter (.xlsx / .csv to .docx) — Free & Local | Toolora',
+      description: 'Convert Excel spreadsheets and CSV files into styled Microsoft Word (.docx) tables locally in your browser with zero uploads.',
+    },
+    instructions: [
+      'Drop or upload an Excel (.xlsx / .xls) or CSV file up to 25 MB, or load the built-in sample sheet.',
+      'Select which worksheets to include and choose Portrait or Landscape page orientation and a table color theme.',
+      'Configure header styling, repeating headers across pages, striped rows, and page breaks between worksheets.',
+      'Review the live preview and click Download Word (.docx) to generate an editable Word document locally.',
+    ],
+    faqs: [
+      {
+        question: 'Does the exported .docx file open in Microsoft Word, Google Docs, and LibreOffice?',
+        answer: 'Yes. It builds a standard Office Open XML (.docx) archive with native Word tables, borders, cell padding, and header rows.',
+      },
+      {
+        question: 'Are my Excel files uploaded to a server?',
+        answer: 'No. Parsing and Word document generation run 100% locally in your browser memory.',
+      },
+    ],
+    privacyNote: ACTIVE_ADVANCED_DATA_PRIVACY_NOTE,
+    limitationsNote: 'Exports worksheet cell values or formula text as clean Word tables (capped at 2,500 rows per worksheet for responsive Word editing). Embedded charts, macros/VBA, and custom Excel conditional formatting are not exported.',
+  },
+
+  {
+    id: 'excel-csv-to-json-html',
+    number: 116,
+    name: 'Excel / CSV to JSON & HTML Table',
+    slug: 'excel-csv-to-json-html',
+    category: 'data',
+    shortDescription: 'Convert Excel (.xlsx / .xls) or CSV data into structured JSON or responsive HTML tables locally.',
+    description: 'Convert multi-sheet Excel workbooks, CSV files, or pasted tabular data into clean JSON (Array of Objects, 2D Array, Keyed Map, or Full Workbook JSON) or XSS-safe HTML tables (Styled Inline, Semantic Raw <table>, or Full HTML5 Page) with live rendered preview, copy, and download.',
+    keywords: [
+      'excel to json',
+      'csv to json',
+      'excel to html table',
+      'csv to html table',
+      'xlsx to json converter',
+      'spreadsheet to html',
+    ],
+    iconName: 'FileSpreadsheet',
+    status: 'available',
+    phase: 18,
+    popular: true,
+    processingMode: 'browser-local',
+    component: ExcelCsvToJsonHtmlTool,
+    seo: {
+      title: 'Excel / CSV to JSON & HTML Table Converter — Free & Local | Toolora',
+      description: 'Convert Excel (.xlsx/.xls) and CSV files into clean JSON or styled, responsive HTML tables with live preview locally in your browser.',
+    },
+    instructions: [
+      'Upload an Excel (.xlsx / .xls) or CSV file, or paste CSV/TSV text directly into the editor.',
+      'Switch between JSON Output and HTML Table mode in the top toolbar.',
+      'Configure JSON structure (objects, 2D array, keyed map, or all-sheets workbook) or HTML table styling and preview it live.',
+      'Copy the generated code to your clipboard or download the .json / .html file.',
+    ],
+    faqs: [
+      {
+        question: 'Can it convert multi-sheet Excel workbooks to JSON?',
+        answer: 'Yes. You can switch between individual sheets or select the "All Sheets Workbook" structure to export every worksheet into a single JSON object.',
+      },
+      {
+        question: 'Is the generated HTML table safe against script injection?',
+        answer: 'Yes. Every cell value, caption, and document title is strictly HTML-escaped before generating markup.',
+      },
+    ],
+    privacyNote: ACTIVE_ADVANCED_DATA_PRIVACY_NOTE,
+  },
+
+  {
+    id: 'word-images-to-pdf',
+    number: 117,
+    name: 'Word & Images to PDF',
+    slug: 'word-images-to-pdf',
+    category: 'pdf',
+    shortDescription: 'Convert Microsoft Word (.docx), PNG/JPG/WebP images, and text files into a single PDF locally.',
+    description: 'Combine Word (.docx) documents, photos (PNG, JPEG, WebP, GIF, BMP), and text/Markdown files into a single multi-page PDF locally using pdf-lib. Reorder files, rotate images, choose A4/Letter/Legal or Fit-to-Image sizing, customize margins and font size, and add subtle page numbers.',
+    keywords: [
+      'word to pdf',
+      'docx to pdf',
+      'images to pdf',
+      'jpg to pdf',
+      'png to pdf',
+      'combine word and images to pdf',
+    ],
+    iconName: 'FileText',
+    status: 'available',
+    phase: 18,
+    popular: true,
+    processingMode: 'browser-local',
+    component: WordImagesToPdfTool,
+    seo: {
+      title: 'Word (.docx) & Images to PDF Converter — Free & Local | Toolora',
+      description: 'Convert Microsoft Word (.docx) documents and PNG/JPG/WebP images into one print-ready PDF locally in your browser with zero uploads.',
+    },
+    instructions: [
+      'Drop or select one or more Word (.docx) files, images (PNG, JPG, WebP, GIF, BMP), or .txt/.md files.',
+      'Arrange the conversion order using Up/Down buttons and rotate any image if needed.',
+      'Choose Page Size (A4, Letter, Legal, or Fit to Image), orientation, margins, image scaling, and optional page numbers.',
+      'Click Convert & Download PDF to generate your PDF locally on your device.',
+    ],
+    faqs: [
+      {
+        question: 'Can I combine a Word (.docx) file and several images into one PDF?',
+        answer: 'Yes. Add both .docx documents and images to the queue, reorder them as needed, and Toolora builds one combined multi-page PDF locally.',
+      },
+      {
+        question: 'Does it support legacy binary .doc files?',
+        answer: 'Only modern .docx archives are supported locally. Open older .doc files in Word, Google Docs, or LibreOffice and save as .docx first.',
+      },
+    ],
+    privacyNote: 'Runs 100% locally in your browser using JSZip and pdf-lib. Your Word documents and images never leave your device.',
+    limitationsNote: 'Extracts Word headings, paragraphs, lists, tables, and embedded images into clean PDF pages. Complex multi-column Word layouts, footnotes, tracked changes, and custom Word macros are simplified during conversion.',
+  },
+
+  {
+    id: 'pdf-to-word-text',
+    number: 118,
+    name: 'PDF to Word & Text',
+    slug: 'pdf-to-word-text',
+    category: 'pdf',
+    shortDescription: 'Extract text and headings from PDF files and export as editable Word (.docx), Plain Text (.txt), or Markdown.',
+    description: 'Convert local PDF documents into editable Microsoft Word (.docx), Plain Text (.txt), or Markdown (.md) files using PDF.js. Reconstructs reading order, paragraphs, and headings, supports page-range selection and password-protected PDFs, flags scanned image-only pages clearly, and lets you preview or copy text instantly.',
+    keywords: [
+      'pdf to word',
+      'pdf to docx',
+      'pdf to text',
+      'extract text from pdf',
+      'pdf to markdown',
+      'convert pdf to editable word',
+    ],
+    iconName: 'FileText',
+    status: 'available',
+    phase: 18,
+    popular: true,
+    processingMode: 'browser-local',
+    component: PdfToWordTextTool,
+    seo: {
+      title: 'PDF to Word (.docx) & Text Converter — Free & Local | Toolora',
+      description: 'Convert PDF files to editable Microsoft Word (.docx), Plain Text (.txt), or Markdown (.md) locally in your browser with zero uploads.',
+    },
+    instructions: [
+      'Drop or upload a PDF file up to 60 MB (enter the open password if the PDF is encrypted).',
+      'Optionally filter a specific page range (for example: 1-5, 8) and preview the extracted text or Markdown.',
+      'Configure page headers, page breaks, and Word document theme.',
+      'Click Download Word (.docx), Download .TXT, Download .MD, or Copy Text.',
+    ],
+    faqs: [
+      {
+        question: 'What if my PDF is a scanned document with no selectable text?',
+        answer: 'Toolora detects image-only scanned pages and alerts you clearly. For scanned PDFs, use Toolora’s Advanced PDF Studio OCR tool to recognize text from page images.',
+      },
+      {
+        question: 'Are my confidential PDF documents uploaded anywhere?',
+        answer: 'No. PDF.js reads your PDF strictly inside browser memory and builds the .docx or .txt file locally.',
+      },
+    ],
+    privacyNote: 'Runs 100% locally in your browser using PDF.js and JSZip. Your PDF files and extracted text are never uploaded.',
+    limitationsNote: 'Extracts embedded PDF text, headings, and paragraphs into clean editable Word/Text output. Complex multi-column graphic layouts, vector illustrations, and embedded PDF images are not reproduced pixel-for-pixel.',
+  },
+
+  {
+    id: 'passport-photo-maker',
+    number: 119,
+    name: 'Passport & ID Photo Maker',
+    slug: 'passport-photo-maker',
+    category: 'image',
+    shortDescription: 'Crop, replace backgrounds locally with AI, compress to portal KB limits, and export printable 4×6 or A4 passport photo sheets.',
+    description:
+      'Create official-size passport, visa, PAN, and exam photos directly in your browser. Includes India (35×45 mm), US (2×2 in), UK/Schengen, PAN/Stamp, and Canada presets, biometric head/eye alignment guides, local AI background removal with solid white/blue fills, target-KB portal export, and 300 DPI printable 4×6, 5×7, and A4 sheets with cut lines.',
+    keywords: [
+      'passport photo maker',
+      'id photo maker',
+      'visa photo',
+      '35x45mm passport photo',
+      '2x2 passport photo',
+      'passport photo 4x6 sheet',
+      'passport photo under 50kb',
+      'pan card photo maker',
+    ],
+    iconName: 'Image',
+    status: 'available',
+    phase: 18,
+    popular: true,
+    processingMode: 'browser-local',
+    component: PassportPhotoMakerTool,
+    seo: {
+      title: 'Passport & ID Photo Maker — Free 4×6 & A4 Printable Sheet | Toolora',
+      description: 'Make official India, US, UK, Schengen, and Visa passport photos locally with AI background replacement, ≤50KB portal export, and 300 DPI printable sheets.',
+    },
+    instructions: [
+      'Upload a well-lit front-facing portrait photo (JPG, PNG, or WebP).',
+      'Select your target country or document preset (India 35×45 mm, US 2×2 in, PAN 25×35 mm, Schengen, Canada, or Japan).',
+      'Drag and zoom to center your head inside the oval guide, and optionally click AI Remove Background to apply a clean white, light blue, or gray fill.',
+      'Download a single digital JPEG/PNG (with optional ≤20/50/100 KB limit) or a 300 DPI printable 4×6, 5×7, or A4 sheet with scissor cut guides.',
+    ],
+    faqs: [
+      {
+        question: 'Is my personal portrait photo uploaded to a server?',
+        answer: 'No. Cropping, AI background removal, color replacement, target-KB compression, and 300 DPI print sheet generation all run locally inside your browser.',
+      },
+      {
+        question: 'How should I print the 4×6 or A4 passport sheet?',
+        answer: 'Print the exported JPG or PDF at 100% scale ("Actual Size", do not enable Fit-to-Page) at any photo kiosk or color printer so the millimeter dimensions remain exact.',
+      },
+    ],
+    privacyNote: 'Runs 100% locally in your browser using Canvas and WebAssembly background removal. Your personal photos are never uploaded.',
+    limitationsNote: 'Always verify current biometric lighting, eyewear, and expression guidelines for your specific passport or visa authority before submission.',
   },
 
 ];

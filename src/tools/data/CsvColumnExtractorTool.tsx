@@ -220,7 +220,7 @@ export default function CsvColumnExtractorTool({ tool }: { tool: ToolDefinition 
                   value={rawCsv}
                   onChange={(e) => setRawCsv(e.target.value)}
                   placeholder="Paste CSV text here or upload a CSV file above..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 font-mono text-xs text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 font-mono text-xs text-slate-800 focus:border-indigo-500 focus:bg-white focus:text-slate-900 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:bg-slate-900 dark:focus:text-slate-100"
                 />
                 <div className="flex justify-end">
                   <button

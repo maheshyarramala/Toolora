@@ -2,6 +2,27 @@
 
 All notable changes to Toolora are documented in this file.
 
+## [1.1.0] — Phase 18: Professional Advanced Features Upgrade
+
+### Security & Architecture
+- **Zero New Dependencies:** Implemented all Phase 18 upgrades using existing audited packages and native Web APIs (`package.json` unchanged).
+- **SVG Preview Hardening (#112 & #81):** Eliminated `dangerouslySetInnerHTML` from Website & SEO Studio favicon preview and implemented sanitized SVG icon previews using `DOMPurify` + `data:image/svg+xml;charset=utf-8` inside `<img>`.
+- **Sandboxed Live Playground (#27):** Added an isolated HTML/CSS/JS live preview inside HTML Formatter strictly constrained to `<iframe sandbox="allow-scripts">` (never `allow-same-origin`) with origin-agnostic `postMessage` console capture.
+- **Safe Formula Evaluation (#111):** Built a pure recursive-descent arithmetic expression evaluator for computed dataset columns (zero `eval`/`Function`).
+- **Reusable Batch Processing Engine (`src/hooks/useBatchProcessor.ts`, `src/components/engine/BatchQueuePanel.tsx`):** Per-file status queue, bounded concurrency, `AbortController` cancel, single-item & batch retry, duplicate output filename deduplication, `ObjectUrlManager` cleanup, and individual/ZIP downloads.
+
+### Upgraded Tools Across All 12 Categories
+- **PDF (#107 Advanced PDF Studio):** Page operations (insert blank, duplicate, delete, rotate, reorder, extract range), header/footer/watermark engine, sticky-note annotations, pixel-diff comparison view, AcroForm validation + flatten option, optimization presets with before/after size readout, and page-range OCR with confidence & searchable PDF export.
+- **Image (#108 Photo Editor Studio):** Layer lock, inline rename, duplicate, group/ungroup, blend modes, alignment/distribution, snapping/grid, zoom/pan, keyboard shortcuts, labeled Undo/Redo history panel, expanded adjustments (exposure, temperature, tint, highlights, shadows, gamma, vignette), circular/rounded clip masks, and integrated Batch Resize/Convert/Optimize tab.
+- **Media (#109 Media Studio, #89 Audio Converter, #90 Audio Trimmer):** Live local audio/video preview players, decoded audio waveform preview, video resolution/FPS/bitrate controls, Audio Converter batch queue + gain/fade DSP + multi-clip WAV merge, and Audio Trimmer gain/fade controls.
+- **SEO (#112 Website & SEO Studio):** Severity-ranked HTML/heading/link/Twitter/accessibility audit, robots.txt & XML sitemap validators, JSON-LD rich-snippet preview, and PDF/CSV/JSON report exports.
+- **Data (#111 Advanced Data Studio):** Multi-column filters/sorts, column split/merge/find-replace/key-dedup/type-normalization, safe computed columns, 7 SVG chart types (Bar/Line/Area/Pie/Donut/Scatter/Histogram) with SVG/PNG export, JSON Schema/JSONPath/Diff/TypeScript/JSON↔XML/XML XPath workbench, Excel cell-level diff & stats, and SQLite schema explorer + `EXPLAIN QUERY PLAN` + query history + execution timing + CSV/JSON result export.
+- **Developer & Security (#25, #27, #30, #31, #95, #98):** JSON Formatter Schema/JSONPath/TypeScript/Diff tabs, HTML Formatter sandboxed playground, SQL Formatter structural diagnostics, Regex Tester token-by-token explainer, File Signature Inspector PEM/ASN.1 DER X.509 certificate parser + Web Crypto SHA-256 fingerprint, and Text Encoding file-to-Base64 & Base64-to-file mode.
+- **Business, Calculators, Text, Design & Document (#48–#51, #55, #58, #61–#62, #66–#67, #71, #77, #81, #110):** Per-line GST slabs, round-off, Delivery Challan mode, signature embedding, named local templates; Cash Flow Statement + PDF export; Loan EMI prepayment simulator, yearly amortization, Scenario A/B & CSV export; Compound Interest SIP/FD presets, inflation-adjusted real value, scenario bands & CSV export; Multi-Item GST slab breakdown & CSV export; Word Counter readability & keyword density; Character Counter Unicode/UTF-8 inspector; Find & Replace multi-file `.txt` batch mode; Color Palette W3C Design Tokens, Tailwind v4 `@theme` & typography preview; CSS Button responsive viewport frame & sanitized SVG icon inspector; Document Studio direct browser-local `pdf-lib` PDF export & readability indicator.
+
+### Verification
+- **Audit & Tests:** Added `docs/PHASE18_FEATURE_AUDIT.md`, `src/tests/phase18AdvancedFeatures.test.ts`, and `src/tests/phase18AdvancedUi.test.tsx`. Verified **43/43 test files (348/348 tests)** passing, `tsc --noEmit` (0 errors), `eslint .` (0 errors), Vite build passing, and bundle budget check passing (**38.03 MiB** across 206 files).
+
 ## [1.0.0] — Phase 17: PDF Redaction Studio
 
 ### Added

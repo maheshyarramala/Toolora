@@ -6,7 +6,7 @@ Toolora is a free, privacy-first, browser-based online tools platform designed t
 
 ---
 
-## Current Status: 113 Tools Across 12 Categories — Phase 17 PDF Redaction Studio Implemented — CI verification pending
+## Current Status: 113 Tools Across 12 Categories — Phase 18 Professional Advanced Features Upgrade Implemented (43 test files / 348 tests passing)
 
 - **Phase 1 (Completed):** Brand identity, design system, light/dark/system themes, responsive homepage, header & mobile drawer, footer, global search (`Ctrl/Cmd + K`), all 12 category pages, initial 106-tool registry, recently viewed tools (`localStorage`), SEO metadata, sitemap, robots.txt, and base tests.
 - **Phase 2 (Completed):** Reusable Tool Engine (`FileUploader`, `ProcessingStatusBar`, `OutputPanel`, `ToolWorkspace`), centralized `fileValidationService` with binary magic-byte signature verification, `fileService` with sanitized filenames, Blob URL lifecycle manager (`ObjectUrlManager`), multi-file ZIP packaging (`JSZip`), 8-state `useProcessingLifecycle` hook, reusable Web Worker runner (`workerClient`, `workerProtocol`, `useWorkerTask`), and full source ESLint linting.
@@ -29,6 +29,8 @@ Toolora is a free, privacy-first, browser-based online tools platform designed t
 **Phase 16 (Website & SEO Studio — Implemented):** Website & SEO Studio (#112) adds meta and social tag generation with previews, robots.txt and XML sitemap builders, Schema.org JSON-LD generation/basic validation, SVG favicon creation, pasted-HTML on-page SEO checks, and keyword density/readability analysis. Processing is browser-local; no live website crawling, Search Console integration, ranking prediction, or external SEO API is claimed. See [Phase 16 implementation notes](./docs/WEBSITE_SEO_STUDIO.md).
 
 **Phase 17 (PDF Redaction Studio — Implemented):** PDF Redaction Studio (#113) adds touch/mouse redaction boxes, multi-page navigation, undo/clear controls, 150/200/300 DPI output, explicit destructive-export confirmation, progress/cancellation, and a flattened image-only PDF rebuilt after opaque black pixels are applied. The source PDF is processed locally and never uploaded. Because every page is rasterized, text search/selection, forms, links, comments, bookmarks, attachments, accessibility tags, and digital signatures are not preserved. It is not a legal certification; users must inspect every redaction before sharing. See [Phase 17 implementation notes](./docs/PDF_REDACTION_STUDIO.md).
+
+**Phase 18 (Professional Advanced Features Upgrade — Implemented & Locally Verified):** Deeply upgraded existing studios and utilities across all 12 categories with zero new npm dependencies: reusable Batch Processing Engine (`useBatchProcessor` + `BatchQueuePanel`), Advanced PDF Studio page ops/headers/watermarks/sticky notes/pixel diff/AcroForm flatten/OCR range & searchable PDF, Photo Editor Studio layer lock/rename/duplicate/group/blend/align/snap/history/clip masks/expanded color adjustments/batch queue, Media Studio live preview/waveform/encoding controls + Audio DSP/batch merge, Website & SEO Studio hardened SVG preview (`DOMPurify` + `data:image/svg+xml` `<img>`) + severity audits + robots/sitemap validators + PDF/CSV/JSON export, Advanced Data Studio multi-filter/sort/safe computed formulas/7 SVG+PNG charts/JSON Schema/JSONPath/Diff/XML XPath/Excel cell diff/SQLite schema & `EXPLAIN QUERY PLAN`, Developer & Security workbenches (JSON workbench, sandboxed HTML/CSS/JS playground with `sandbox="allow-scripts"`, SQL diagnostics, Regex explainer, PEM/X.509 ASN.1 certificate inspector, file-to-Base64), and Business/Calculator/Text/Design/Document upgrades (per-line GST slabs, Delivery Challan, Cash Flow Statement, Loan EMI prepayment & scenario comparison, SIP inflation modeling, readability & Unicode inspectors, Design Tokens, direct `pdf-lib` Document Studio PDF export). See [Phase 18 Feature Audit & Upgrade Summary](./docs/PHASE18_FEATURE_AUDIT.md).
 
 ## Core Principles
 
@@ -72,13 +74,14 @@ The static bundle is generated in `dist/`.
 ## Documentation Index
 
 
+- **Phase 18 (Professional Advanced Features Upgrade):** See [feature audit & upgrade summary](./docs/PHASE18_FEATURE_AUDIT.md) for the complete 113-tool audit matrix and implemented upgrades.
 - **Phase 17 (PDF Redaction Studio):** See [implementation notes](./docs/PDF_REDACTION_STUDIO.md) for irreversible raster redaction, trade-offs, and safety limits.
 - **Phase 16 (Website & SEO Studio):** See [implementation notes](./docs/WEBSITE_SEO_STUDIO.md) for local generators, audit scope, and limitations.
 - **Phase 15 (Advanced Data Studio):** See the completed feature set and explicit safety limits above; SQLite query execution is read-only and uses a lazily loaded browser Web Worker.
 - [`PROJECT_ARCHITECTURE.md`](./PROJECT_ARCHITECTURE.md) — Directory structure, routing, state, and how to add tools/categories.
 - [`DEVELOPMENT_ROADMAP.md`](./DEVELOPMENT_ROADMAP.md) — Product phases and delivery status.
 - [`docs/PHASE14_FINAL_QA.md`](./docs/PHASE14_FINAL_QA.md) — Browser QA, security headers, bundle budgets, and Cloudflare deployment configuration.
-- [`TOOL_REGISTRY.md`](./TOOL_REGISTRY.md) — Complete list of all 112 tools and status tracking.
+- [`TOOL_REGISTRY.md`](./TOOL_REGISTRY.md) — Complete list of all 113 tools and status tracking.
 - [`docs/PHOTO_EDITOR_STUDIO.md`](./docs/PHOTO_EDITOR_STUDIO.md) — Photo editor library choice, licensing, privacy, and limitations.
 - [`docs/MEDIA_STUDIO.md`](./docs/MEDIA_STUDIO.md) — Media Studio library licenses, codec limits, supported operations, and resource constraints.
 - [`TESTING_GUIDE.md`](./TESTING_GUIDE.md) — Testing strategy and commands.

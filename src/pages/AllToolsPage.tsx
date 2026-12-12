@@ -60,8 +60,8 @@ export function AllToolsPage() {
             All Tools Directory
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-400">
-            Every tool planned across Toolora&apos;s {TOTAL_CATEGORIES_COUNT} categories, transparently
-            labeled with current availability and rollout phase.
+            Browse all {TOTAL_TOOLS_COUNT} free browser-based tools across Toolora&apos;s{' '}
+            {TOTAL_CATEGORIES_COUNT} categories—ready to use immediately with no sign-up required.
           </p>
         </div>
         <div className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
@@ -70,10 +70,14 @@ export function AllToolsPage() {
           <span className="font-medium text-emerald-700 dark:text-emerald-400">
             {statusCounts.available} available
           </span>
-          <span className="mx-2" aria-hidden="true">·</span>
-          <span className="font-medium text-amber-700 dark:text-amber-400">
-            {statusCounts['coming-soon']} coming soon
-          </span>
+          {statusCounts['coming-soon'] > 0 && (
+            <>
+              <span className="mx-2" aria-hidden="true">·</span>
+              <span className="font-medium text-amber-700 dark:text-amber-400">
+                {statusCounts['coming-soon']} coming soon
+              </span>
+            </>
+          )}
         </div>
       </div>
 
@@ -106,33 +110,35 @@ export function AllToolsPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {/* Status segmented filter */}
-            <div
-              role="group"
-              aria-label="Filter by availability status"
-              className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900"
-            >
-              {(
-                [
-                  { id: 'all', label: 'All' },
-                  { id: 'available', label: 'Available' },
-                  { id: 'coming-soon', label: 'Coming Soon' },
-                ] as const
-              ).map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  onClick={() => setSelectedStatus(option.id)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                    selectedStatus === option.id
-                      ? 'bg-white text-slate-950 shadow-xs dark:bg-slate-800 dark:text-white'
-                      : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+            {/* Status segmented filter (shown only when coming-soon tools exist) */}
+            {statusCounts['coming-soon'] > 0 && (
+              <div
+                role="group"
+                aria-label="Filter by availability status"
+                className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900"
+              >
+                {(
+                  [
+                    { id: 'all', label: 'All' },
+                    { id: 'available', label: 'Available' },
+                    { id: 'coming-soon', label: 'Coming Soon' },
+                  ] as const
+                ).map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => setSelectedStatus(option.id)}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      selectedStatus === option.id
+                        ? 'bg-white text-slate-950 shadow-xs dark:bg-slate-800 dark:text-white'
+                        : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
@@ -214,9 +220,7 @@ export function AllToolsPage() {
             No tools match your current filters
           </h2>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600 dark:text-slate-400">
-            {selectedStatus === 'available'
-              ? 'Toolora is currently in Phase 1 (Foundation). Functional tools begin rolling out in Phase 3 after the shared Tool Engine is built in Phase 2.'
-              : 'Try broadening your search keywords or switching back to all categories.'}
+            Try broadening your search keywords or switching back to all categories.
           </p>
           <button
             type="button"

@@ -48,7 +48,7 @@ const INITIAL_SWATCHES: PaletteSwatch[] = generateHarmonyPalette('#4F46E5', 'ana
 export default function ColorPaletteGeneratorTool({ tool }: { tool: ToolDefinition }) {
   const [seedColor, setSeedColor] = useState('#4F46E5');
   const [rule, setRule] = useState<PaletteHarmonyRule>('analogous');
-  const [exportFormat, setExportFormat] = useState<'css' | 'json'>('css');
+  const [exportFormat, setExportFormat] = useState<'css' | 'json' | 'w3c' | 'tailwind'>('css');
   const shuffleStepRef = useRef(0);
 
   const { state: swatches, set: setSwatches, undo, redo, reset, canUndo, canRedo } =
@@ -87,9 +87,31 @@ export default function ColorPaletteGeneratorTool({ tool }: { tool: ToolDefiniti
       );
       return JSON.stringify(obj, null, 2);
     }
+    if (exportFormat === 'w3c') {
+      const tokens = {
+        color: Object.fromEntries(
+          swatches.map((s, idx) => [
+            `palette-${idx + 1}`,
+            { $value: s.hex, $type: 'color', $description: s.name },
+          ]),
+        ),
+      };
+      return JSON.stringify(tokens, null, 2);
+    }
+    if (exportFormat === 'tailwind') {
+      const vars = swatches
+        .map((s, idx) => `  --color-brand-${(idx + 1) * 100}: ${s.hex}; /* ${s.name} */`)
+        .join('\n');
+      return `@theme {\n${vars}\n}`;
+    }
     const vars = swatches.map((s, idx) => `  --palette-${idx + 1}: ${s.hex}; /* ${s.name} */`).join('\n');
     return `:root {\n${vars}\n}`;
   }, [swatches, exportFormat]);
+
+  const primarySwatch = swatches[0]?.hex ?? '#4F46E5';
+  const accentSwatch = swatches[2]?.hex ?? swatches[1]?.hex ?? '#0EA5E9';
+  const primaryRgb = parseColorString(primarySwatch) ?? { r: 79, g: 70, b: 229, a: 1 };
+  const primaryFg = relativeLuminance(primaryRgb) > 0.42 ? '#0F172A' : '#FFFFFF';
 
   const handleExportSvg = () => {
     const svg = buildPaletteSvg(swatches.map((s) => ({ name: s.name, hex: s.hex })));
@@ -259,30 +281,105 @@ export default function ColorPaletteGeneratorTool({ tool }: { tool: ToolDefiniti
           })}
         </div>
 
+        {/* Live Typography Scale & Surface Contrast Preview */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/70">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+              Typography Scale &amp; Surface Contrast Preview
+            </h2>
+            <span className="font-mono text-[11px] text-slate-500">
+              Primary {primarySwatch} · Accent {accentSwatch}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 text-slate-900">
+              <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: accentSwatch }}>
+                Light Surface · Eyebrow Label (10px)
+              </p>
+              <h3 className="text-2xl font-extrabold leading-tight" style={{ color: primarySwatch }}>
+                Heading H1 · Design System Hierarchy
+              </h3>
+              <h4 className="text-base font-bold text-slate-800">
+                Subheading H2 · Clear Visual Contrast
+              </h4>
+              <p className="text-sm leading-relaxed text-slate-600">
+                Body text (14px) demonstrates how your chosen palette supports scannable editorial layouts and interactive callouts.
+              </p>
+              <span
+                className="inline-block rounded-lg px-3 py-1.5 text-xs font-semibold"
+                style={{ backgroundColor: primarySwatch, color: primaryFg }}
+              >
+                Primary Action Sample
+              </span>
+            </div>
+            <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950 p-4 text-slate-100">
+              <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: accentSwatch }}>
+                Dark Surface · Eyebrow Label (10px)
+              </p>
+              <h3 className="text-2xl font-extrabold leading-tight text-white">
+                Heading H1 · Dark Mode Legibility
+              </h3>
+              <h4 className="text-base font-bold text-slate-200">
+                Subheading H2 · Accent Highlights
+              </h4>
+              <p className="text-sm leading-relaxed text-slate-300">
+                Verify how accent borders and action buttons stand out against deep slate backgrounds before shipping tokens.
+              </p>
+              <span
+                className="inline-block rounded-lg border px-3 py-1.5 text-xs font-semibold"
+                style={{ borderColor: accentSwatch, color: accentSwatch }}
+              >
+                Outlined Accent Action
+              </span>
+            </div>
+          </div>
+        </div>
+
         {/* Export Tabs */}
         <div className="space-y-3">
-          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
-            {(['css', 'json'] as const).map((fmt) => (
+          <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
+            {[
+              { id: 'css' as const, label: 'CSS Variables' },
+              { id: 'json' as const, label: 'JSON Tokens' },
+              { id: 'w3c' as const, label: 'W3C Design Tokens' },
+              { id: 'tailwind' as const, label: 'Tailwind v4 @theme' },
+            ].map((fmt) => (
               <button
-                key={fmt}
+                key={fmt.id}
                 type="button"
-                onClick={() => setExportFormat(fmt)}
-                className={`min-h-[32px] rounded-md px-3 text-xs font-semibold uppercase transition ${
-                  exportFormat === fmt
+                onClick={() => setExportFormat(fmt.id)}
+                className={`min-h-[32px] rounded-md px-3 text-xs font-semibold transition ${
+                  exportFormat === fmt.id
                     ? 'bg-indigo-600 text-white'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                 }`}
               >
-                {fmt} Variables
+                {fmt.label}
               </button>
             ))}
           </div>
 
           <CodeExportBlock
-            title={exportFormat === 'css' ? 'CSS Custom Properties' : 'JSON Design Tokens'}
+            title={
+              exportFormat === 'css'
+                ? 'CSS Custom Properties'
+                : exportFormat === 'tailwind'
+                  ? 'Tailwind CSS v4 @theme Block'
+                  : exportFormat === 'w3c'
+                    ? 'W3C Design Tokens JSON (DTCG)'
+                    : 'JSON Design Tokens'
+            }
             code={exportCode}
-            downloadFileName={exportFormat === 'css' ? 'toolora-palette.css' : 'toolora-palette.json'}
-            downloadMimeType={exportFormat === 'css' ? 'text/css;charset=utf-8' : 'application/json;charset=utf-8'}
+            downloadFileName={
+              exportFormat === 'css' || exportFormat === 'tailwind'
+                ? 'toolora-palette.css'
+                : 'toolora-palette.tokens.json'
+            }
+            downloadMimeType={
+              exportFormat === 'css' || exportFormat === 'tailwind'
+                ? 'text/css;charset=utf-8'
+                : 'application/json;charset=utf-8'
+            }
           />
         </div>
       </div>

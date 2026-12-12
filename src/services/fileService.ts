@@ -220,8 +220,9 @@ export function detectMimeFromSignature(bytes: Uint8Array): DetectedFileSignatur
         'application/zip',
         'application/x-zip-compressed',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       ],
-      extensions: ['.zip', '.xlsx'],
+      extensions: ['.zip', '.xlsx', '.docx'],
     };
   }
 

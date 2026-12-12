@@ -17,6 +17,10 @@ export interface CompressImageOptions {
   /** 0.05 to 1.0 (applies to JPEG, WebP, AVIF; PNG is lossless). */
   quality: number;
   backgroundHex?: string;
+  /** Optional target file size in kilobytes (e.g., 50 for 50 KB). */
+  targetSizeKb?: number;
+  /** Allow progressive downscaling when quality alone cannot meet targetSizeKb. */
+  allowDownscaleForTarget?: boolean;
 }
 
 export interface CompressImageResult extends EncodedCanvasResult {
@@ -25,27 +29,124 @@ export interface CompressImageResult extends EncodedCanvasResult {
   percentChange: number; // positive means smaller, negative means larger
   reduced: boolean;
   explanation: string;
+  achievedQuality?: number;
+  targetSizeKb?: number;
+  targetMet?: boolean;
+  resizedForTarget?: boolean;
+}
+
+async function encodeScaledImage(
+  drawable: CanvasImageSource,
+  width: number,
+  height: number,
+  outputMime: SupportedExportMime,
+  quality: number,
+  backgroundHex: string,
+): Promise<EncodedCanvasResult> {
+  const { canvas, ctx } = createManagedCanvas(width, height);
+  try {
+    fillCanvasBackgroundIfOpaque(ctx, width, height, outputMime, backgroundHex);
+    ctx.drawImage(drawable, 0, 0, width, height);
+    return await exportCanvasImage(canvas, outputMime, quality);
+  } finally {
+    releaseCanvas(canvas);
+  }
 }
 
 /**
- * Tool 13: Genuine browser-local image compression with honest size comparison.
+ * Tool 13: Genuine browser-local image compression with optional Target-KB binary search.
  */
 export async function compressImage(
   file: Blob,
   options: CompressImageOptions,
 ): Promise<CompressImageResult> {
   const loaded = await loadImageSource(file);
-  const { canvas, ctx } = createManagedCanvas(loaded.width, loaded.height);
+  const bgHex = options.backgroundHex ?? '#ffffff';
+  const targetKb =
+    typeof options.targetSizeKb === 'number' && Number.isFinite(options.targetSizeKb) && options.targetSizeKb > 0
+      ? Math.max(5, Math.min(20000, Math.round(options.targetSizeKb)))
+      : undefined;
+
   try {
-    fillCanvasBackgroundIfOpaque(
-      ctx,
-      loaded.width,
-      loaded.height,
-      options.outputMime,
-      options.backgroundHex ?? '#ffffff',
-    );
-    ctx.drawImage(loaded.drawable, 0, 0, loaded.width, loaded.height);
-    const encoded = await exportCanvasImage(canvas, options.outputMime, options.quality);
+    let encoded: EncodedCanvasResult;
+    let achievedQuality = options.quality;
+    let targetMet: boolean | undefined;
+    let resizedForTarget = false;
+
+    if (targetKb && options.outputMime !== 'image/png') {
+      const targetBytes = targetKb * 1024;
+      const scaleFactors =
+        options.allowDownscaleForTarget !== false
+          ? [1, 0.85, 0.72, 0.58, 0.45, 0.34, 0.25, 0.18]
+          : [1];
+
+      let bestUnder: { result: EncodedCanvasResult; quality: number; resized: boolean } | null = null;
+      let smallestOverall: { result: EncodedCanvasResult; quality: number; resized: boolean } | null = null;
+
+      for (const scale of scaleFactors) {
+        const w = Math.max(32, Math.round(loaded.width * scale));
+        const h = Math.max(32, Math.round(loaded.height * scale));
+        const isResized = w !== loaded.width || h !== loaded.height;
+
+        // Fast check at max quality (0.94)
+        const highProbe = await encodeScaledImage(loaded.drawable, w, h, options.outputMime, 0.94, bgHex);
+        if (!smallestOverall || highProbe.sizeBytes < smallestOverall.result.sizeBytes) {
+          smallestOverall = { result: highProbe, quality: 0.94, resized: isResized };
+        }
+        if (highProbe.sizeBytes <= targetBytes) {
+          bestUnder = { result: highProbe, quality: 0.94, resized: isResized };
+          break;
+        }
+
+        // Fast check at low quality (0.12) to see if this scale can reach targetBytes at all
+        const lowProbe = await encodeScaledImage(loaded.drawable, w, h, options.outputMime, 0.12, bgHex);
+        if (!smallestOverall || lowProbe.sizeBytes < smallestOverall.result.sizeBytes) {
+          smallestOverall = { result: lowProbe, quality: 0.12, resized: isResized };
+        }
+        if (lowProbe.sizeBytes > targetBytes) {
+          // Even at low quality this dimension is too large; try next smaller scale
+          continue;
+        }
+
+        // Binary search between 0.12 and 0.94 for highest visual quality within targetBytes
+        let lo = 0.12;
+        let hi = 0.94;
+        bestUnder = { result: lowProbe, quality: lo, resized: isResized };
+
+        for (let iter = 0; iter < 6; iter += 1) {
+          const mid = Math.round(((lo + hi) / 2) * 100) / 100;
+          const probe = await encodeScaledImage(loaded.drawable, w, h, options.outputMime, mid, bgHex);
+          if (!smallestOverall || probe.sizeBytes < smallestOverall.result.sizeBytes) {
+            smallestOverall = { result: probe, quality: mid, resized: isResized };
+          }
+          if (probe.sizeBytes <= targetBytes) {
+            bestUnder = { result: probe, quality: mid, resized: isResized };
+            lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+        break;
+      }
+
+      const chosen = bestUnder ?? smallestOverall!;
+      encoded = chosen.result;
+      achievedQuality = chosen.quality;
+      resizedForTarget = chosen.resized;
+      targetMet = encoded.sizeBytes <= targetBytes;
+    } else {
+      encoded = await encodeScaledImage(
+        loaded.drawable,
+        loaded.width,
+        loaded.height,
+        options.outputMime,
+        options.quality,
+        bgHex,
+      );
+      if (targetKb) {
+        targetMet = encoded.sizeBytes <= targetKb * 1024;
+      }
+    }
 
     const originalSize = file.size;
     const savedBytes = originalSize - encoded.sizeBytes;
@@ -56,7 +157,16 @@ export async function compressImage(
     const reduced = encoded.sizeBytes < originalSize;
 
     let explanation: string;
-    if (reduced) {
+    if (targetKb && options.outputMime === 'image/png') {
+      explanation =
+        'PNG is lossless and cannot step quality down to hit a target KB budget. Switch to JPEG or WebP for exact target-KB compression.';
+    } else if (targetKb && targetMet) {
+      explanation = `Hit your ≤ ${targetKb} KB target at ${Math.round(achievedQuality * 100)}% quality${
+        resizedForTarget ? ` (resized to ${encoded.width} × ${encoded.height} px)` : ' at original dimensions'
+      }.`;
+    } else if (targetKb && !targetMet) {
+      explanation = `Reached the smallest practical size (${Math.ceil(encoded.sizeBytes / 1024)} KB) for this format. Enable smart downscaling or raise the target slightly.`;
+    } else if (reduced) {
       explanation = `Reduced file size by ${percentChange}% locally while encoding to ${encoded.extension.toUpperCase().slice(1)}.`;
     } else if (options.outputMime === 'image/png') {
       explanation =
@@ -73,10 +183,13 @@ export async function compressImage(
       percentChange,
       reduced,
       explanation,
+      achievedQuality,
+      targetSizeKb: targetKb,
+      targetMet,
+      resizedForTarget,
     };
   } finally {
     loaded.dispose();
-    releaseCanvas(canvas);
   }
 }
 

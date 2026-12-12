@@ -94,7 +94,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  console.log('Dependency audit policy passed: no vulnerabilities reported.');
+  process.stdout.write('Dependency audit policy passed: no vulnerabilities reported.\n');
 }
 
 const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : '';

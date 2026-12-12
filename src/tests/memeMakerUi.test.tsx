@@ -1,0 +1,216 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import MemeMakerTool from '../tools/image/MemeMakerTool';
+import { getToolBySlug } from '../registry/toolRegistry';
+import { clearMemeBrandKit, loadMemeBrandKit } from '../services/image/memeStorage';
+
+function stubCanvas2d(): void {
+  const gradient = { addColorStop: vi.fn() };
+  const mockCtx = {
+    imageSmoothingEnabled: true,
+    imageSmoothingQuality: 'high',
+    fillStyle: '#000000',
+    strokeStyle: '#000000',
+    lineWidth: 1,
+    lineJoin: 'round',
+    lineCap: 'round',
+    miterLimit: 2,
+    font: '24px sans-serif',
+    textAlign: 'center',
+    textBaseline: 'middle',
+    globalAlpha: 1,
+    shadowColor: 'transparent',
+    shadowBlur: 0,
+    shadowOffsetX: 0,
+    shadowOffsetY: 0,
+    filter: 'none',
+    save: vi.fn(),
+    restore: vi.fn(),
+    fillRect: vi.fn(),
+    strokeRect: vi.fn(),
+    beginPath: vi.fn(),
+    closePath: vi.fn(),
+    rect: vi.fn(),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    arc: vi.fn(),
+    arcTo: vi.fn(),
+    clip: vi.fn(),
+    fill: vi.fn(),
+    stroke: vi.fn(),
+    translate: vi.fn(),
+    rotate: vi.fn(),
+    setLineDash: vi.fn(),
+    drawImage: vi.fn(),
+    fillText: vi.fn(),
+    strokeText: vi.fn(),
+    createLinearGradient: vi.fn(() => gradient),
+    measureText: vi.fn((text: string) => ({ width: text.length * 12 })),
+  } as unknown as CanvasRenderingContext2D;
+
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mockCtx);
+}
+
+describe('MemeMakerTool UI', () => {
+  beforeEach(() => {
+    stubCanvas2d();
+    clearMemeBrandKit();
+  });
+
+  afterEach(() => {
+    cleanup();
+    clearMemeBrandKit();
+    vi.restoreAllMocks();
+  });
+
+  it('renders the Meme Maker studio, switches Telugu & English templates, social sizes, and collage grids', async () => {
+    const tool = getToolBySlug('meme-maker');
+    expect(tool).toBeDefined();
+    if (!tool) return;
+
+    await act(async () => {
+      render(<MemeMakerTool tool={tool} />);
+    });
+
+    expect(screen.getByLabelText('Meme Maker live canvas preview')).toBeInTheDocument();
+    expect(screen.getByText('1080 × 1080px')).toBeInTheDocument();
+
+    // Switch to Facebook Feed size (1200x630)
+    fireEvent.click(screen.getByRole('button', { name: /Facebook Feed/i }));
+    expect(screen.getByText('1200 × 630px')).toBeInTheDocument();
+
+    // Switch to 4 Grid (2x2) collage layout and verify Photos tab reflects 4 slots
+    fireEvent.click(screen.getByRole('button', { name: '4 Grid (2×2)' }));
+    fireEvent.click(screen.getByRole('tab', { name: /Photos/i }));
+    expect(screen.getByText('Collage Photos (0/4)')).toBeInTheDocument();
+
+    // Undo restores previous layout
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByText('Collage Photos (0/1)')).toBeInTheDocument();
+
+    // Redo re-applies 4-slot layout
+    fireEvent.click(screen.getByRole('button', { name: 'Redo' }));
+    expect(screen.getByText('Collage Photos (0/4)')).toBeInTheDocument();
+  });
+
+  it('supports adding Telugu text, inserting Telugu quick phrases, adding badges, and saving a Brand Kit', async () => {
+    const tool = getToolBySlug('meme-maker');
+    expect(tool).toBeDefined();
+    if (!tool) return;
+
+    await act(async () => {
+      render(<MemeMakerTool tool={tool} />);
+    });
+
+    // Open Text tab and edit caption with a quick Telugu phrase
+    fireEvent.click(screen.getByRole('tab', { name: /Text/i }));
+    const textarea = screen.getByLabelText('Caption text') as HTMLTextAreaElement;
+    expect(textarea.value).toContain('తెలుగు');
+
+    fireEvent.click(screen.getByRole('button', { name: 'మీకు తెలుసా?' }));
+    expect((screen.getByLabelText('Caption text') as HTMLTextAreaElement).value).toBe('మీకు తెలుసా?');
+
+    // Add a new English text layer
+    fireEvent.click(screen.getByRole('button', { name: /English/i }));
+    expect((screen.getByLabelText('Caption text') as HTMLTextAreaElement).value).toBe(
+      'YOUR MEME CAPTION HERE',
+    );
+
+    // Switch to Logo & Brand tab, edit page name, and save local Brand Kit
+    fireEvent.click(screen.getByRole('tab', { name: /Logo & Brand/i }));
+    const pageNameInput = screen.getByDisplayValue('TELUGU DAILY NEWS');
+    fireEvent.change(pageNameInput, { target: { value: 'HYDERABAD BUZZ' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save Brand Kit/i }));
+
+    expect(screen.getByText(/Brand Kit saved locally/i)).toBeInTheDocument();
+    expect(loadMemeBrandKit()?.pageName).toBe('HYDERABAD BUZZ');
+  });
+
+  it('supports Viral Telugu Pack: offline Telugu transliteration, **word** highlighting, LIVE badge, Safe Zone toggle, and Movie Review template', async () => {
+    const tool = getToolBySlug('meme-maker');
+    expect(tool).toBeDefined();
+    if (!tool) return;
+
+    await act(async () => {
+      render(<MemeMakerTool tool={tool} />);
+    });
+
+    // Verify Copy Image and Safe Zone controls
+    expect(screen.getByRole('button', { name: /Copy Image/i })).toBeInTheDocument();
+    const safeZoneBtn = screen.getByRole('button', { name: /Safe Zone/i });
+    expect(safeZoneBtn).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(safeZoneBtn);
+    expect(safeZoneBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // Switch to Movie Review & Rating template (1080x1350)
+    fireEvent.click(screen.getByRole('button', { name: /సినిమా రివ్యూ/i }));
+    expect(screen.getByText('1080 × 1350px')).toBeInTheDocument();
+
+    // Open Text tab and test offline English -> Telugu transliteration
+    fireEvent.click(screen.getByRole('tab', { name: /Text/i }));
+    const phoneticInput = screen.getByLabelText('Type English phonetics for Telugu');
+    fireEvent.change(phoneticInput, { target: { value: 'namaskaram mama' } });
+    expect(screen.getByText('నమస్కారం మామా')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
+    expect((screen.getByLabelText('Caption text') as HTMLTextAreaElement).value).toBe('నమస్కారం మామా');
+
+    // Click Highlight **word** button
+    fireEvent.click(screen.getByRole('button', { name: /Highlight \*\*word\*\*/i }));
+    expect((screen.getByLabelText('Caption text') as HTMLTextAreaElement).value).toContain('**హైలైట్**');
+
+    // Add + LIVE badge
+    fireEvent.click(screen.getByRole('button', { name: /\+ LIVE/i }));
+    expect(screen.getByDisplayValue('● LIVE')).toBeInTheDocument();
+  });
+
+  it('supports Video Meme Mode: pre-loaded video templates, timeline & trim bar, timed captions, animated news ticker, and Video/GIF export', async () => {
+    const tool = getToolBySlug('meme-maker');
+    expect(tool).toBeDefined();
+    if (!tool) return;
+
+    await act(async () => {
+      render(<MemeMakerTool tool={tool} />);
+    });
+
+    // Switch to Video Mode
+    const modeGroup = screen.getByRole('group', { name: 'Meme studio mode' });
+    const videoModeBtn = Array.from(modeGroup.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Video'),
+    ) as HTMLButtonElement;
+    expect(videoModeBtn).toBeDefined();
+    fireEvent.click(videoModeBtn);
+    expect(videoModeBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // Auto-loads flagship 9:16 Telugu Reel Video template & renders timeline bar
+    expect(screen.getByText('1080 × 1920px')).toBeInTheDocument();
+    expect(screen.getByLabelText('Play video preview')).toBeInTheDocument();
+    expect(screen.getByLabelText('Video timeline scrubber')).toBeInTheDocument();
+    expect(screen.getByLabelText('Trim start seconds')).toBeInTheDocument();
+    expect(screen.getByLabelText('Trim end seconds')).toBeInTheDocument();
+    expect(screen.getByLabelText('Video export format')).toBeInTheDocument();
+
+    // Switch to Video Breaking News with Scrolling Ticker (1080x1080)
+    fireEvent.click(screen.getByRole('button', { name: /Live Breaking News/i }));
+    expect(screen.getByText('1080 × 1080px')).toBeInTheDocument();
+
+    // Switch export target to Animated GIF
+    const exportSelect = screen.getByLabelText('Video export format') as HTMLSelectElement;
+    fireEvent.change(exportSelect, { target: { value: 'gif' } });
+    expect(screen.getByRole('button', { name: /Export GIF/i })).toBeInTheDocument();
+
+    // Open Text tab and verify timed caption controls + Scrolling News Ticker controls
+    fireEvent.click(screen.getByRole('tab', { name: /Text/i }));
+    expect(screen.getByText('Scrolling News Ticker')).toBeInTheDocument();
+    expect(screen.getByLabelText('Enable Ticker')).toBeChecked();
+    expect(screen.getByLabelText('Scrolling news ticker text')).toBeInTheDocument();
+    expect(screen.getByLabelText('Show From (sec)')).toBeInTheDocument();
+
+    // Toggle Play -> Pause on timeline
+    fireEvent.click(screen.getByLabelText('Play video preview'));
+    expect(screen.getByLabelText('Pause video preview')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Pause video preview'));
+    expect(screen.getByLabelText('Play video preview')).toBeInTheDocument();
+  });
+});
+

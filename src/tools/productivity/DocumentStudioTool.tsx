@@ -1,4 +1,4 @@
-import { Download, FileUp, FileText, Printer, RotateCcw, ShieldCheck } from 'lucide-react';
+import { Download, FileDown, FileUp, FileText, Printer, RotateCcw, ShieldCheck } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { ToolWorkspace } from '../../components/engine/ToolWorkspace';
 import { useToast } from '../../hooks/useToast';
@@ -6,7 +6,14 @@ import {
   buildStandaloneHtmlDocument,
   renderSafeMarkdown,
 } from '../../services/developer/markdownService';
+import {
+  buildDocxBlob,
+  parseDocxBuffer,
+  type DocxBlock,
+  type ParsedDocxDocument,
+} from '../../services/documents/docxService';
 import { downloadBlob, sanitizeFilename } from '../../services/fileService';
+import { analyzeReadabilityAndKeywords } from '../../services/text/textProcessingService';
 import type { ToolDefinition } from '../../types/tool';
 
 type TemplateId = 'blank' | 'letter' | 'report' | 'meeting' | 'resume';
@@ -35,6 +42,122 @@ const TEMPLATES: Record<TemplateId, { label: string; title: string; body: string
   },
 };
 
+function toWinAnsiSafe(input: string): string {
+  return input
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\u2026/g, '...')
+    .replace(/\u00B7/g, ' | ')
+    .replace(/\u2022/g, '-')
+    .replace(/[^\x20-\x7E\xA0-\xFF]/g, ' ');
+}
+
+function cleanInlineMarkdown(text: string): string {
+  return text
+    .replace(/!\[.*?\]\(.*?\)/g, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/__(.*?)__/g, '$1')
+    .replace(/\*(.*?)\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .trim();
+}
+
+function markdownToDocxBlocks(title: string, markdown: string): DocxBlock[] {
+  const blocks: DocxBlock[] = [];
+  const safeTitle = title.trim();
+  if (safeTitle) {
+    blocks.push({ type: 'heading', level: 1, text: safeTitle });
+  }
+
+  const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
+  let i = 0;
+  while (i < lines.length) {
+    const trimmed = lines[i].trim();
+    if (!trimmed) {
+      i += 1;
+      continue;
+    }
+
+    if (/^\|.*\|$/.test(trimmed)) {
+      const tableLines: string[] = [];
+      while (i < lines.length && /^\|.*\|$/.test(lines[i].trim())) {
+        const rowLine = lines[i].trim();
+        if (!/^\|[\s-:|]+\|$/.test(rowLine)) {
+          tableLines.push(rowLine);
+        }
+        i += 1;
+      }
+      if (tableLines.length > 0) {
+        const parsedRows = tableLines.map((row) =>
+          row
+            .replace(/^\|/, '')
+            .replace(/\|$/, '')
+            .split('|')
+            .map((cell) => cleanInlineMarkdown(cell)),
+        );
+        const [headers, ...rows] = parsedRows;
+        blocks.push({
+          type: 'table',
+          headers,
+          rows: rows.length > 0 ? rows : [headers.map(() => '')],
+          repeatHeader: true,
+          striped: true,
+        });
+      }
+      continue;
+    }
+
+    if (trimmed.startsWith('### ')) {
+      blocks.push({ type: 'heading', level: 3, text: cleanInlineMarkdown(trimmed.slice(4)) });
+    } else if (trimmed.startsWith('## ')) {
+      blocks.push({ type: 'heading', level: 2, text: cleanInlineMarkdown(trimmed.slice(3)) });
+    } else if (trimmed.startsWith('# ')) {
+      blocks.push({ type: 'heading', level: 1, text: cleanInlineMarkdown(trimmed.slice(2)) });
+    } else if (/^[-*+]\s+/.test(trimmed)) {
+      blocks.push({ type: 'bullet', text: cleanInlineMarkdown(trimmed.replace(/^[-*+]\s+/, '')) });
+    } else if (/^\d+\.\s+/.test(trimmed)) {
+      blocks.push({ type: 'paragraph', text: cleanInlineMarkdown(trimmed) });
+    } else {
+      const isBold = /^\*\*.*\*\*$/.test(trimmed) || /^__.*__$/.test(trimmed);
+      blocks.push({ type: 'paragraph', text: cleanInlineMarkdown(trimmed), bold: isBold });
+    }
+    i += 1;
+  }
+
+  return blocks;
+}
+
+function parsedDocxToMarkdown(parsed: ParsedDocxDocument): string {
+  const parts: string[] = [];
+  for (const el of parsed.elements) {
+    if (el.type === 'heading') {
+      const prefix = '#'.repeat(el.level);
+      parts.push(`${prefix} ${el.text}`);
+    } else if (el.type === 'bullet') {
+      parts.push(`- ${el.text}`);
+    } else if (el.type === 'paragraph') {
+      parts.push(el.bold ? `**${el.text}**` : el.text);
+    } else if (el.type === 'table' && el.rows.length > 0) {
+      const colCount = Math.max(...el.rows.map((r) => r.length));
+      const padRow = (row: string[]) =>
+        Array.from({ length: colCount }, (_, idx) => (row[idx] ?? '').replace(/\|/g, '\\|').trim());
+      const header = padRow(el.rows[0]);
+      const sep = Array.from({ length: colCount }, () => '---');
+      const body = el.rows.slice(1).map(padRow);
+      parts.push(
+        [
+          `| ${header.join(' | ')} |`,
+          `| ${sep.join(' | ')} |`,
+          ...body.map((r) => `| ${r.join(' | ')} |`),
+        ].join('\n'),
+      );
+    }
+  }
+  return parts.join('\n\n').trim();
+}
+
 export default function DocumentStudioTool({ tool }: { tool: ToolDefinition }) {
   const [title, setTitle] = useState('Untitled document');
   const [markdown, setMarkdown] = useState('');
@@ -42,6 +165,8 @@ export default function DocumentStudioTool({ tool }: { tool: ToolDefinition }) {
   const [fontFamily, setFontFamily] = useState<'Arial' | 'Georgia' | 'Times New Roman'>('Arial');
   const [fontSize, setFontSize] = useState('11');
   const [template, setTemplate] = useState<TemplateId>('blank');
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [exportingDocx, setExportingDocx] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { showToast } = useToast();
 
@@ -57,6 +182,7 @@ export default function DocumentStudioTool({ tool }: { tool: ToolDefinition }) {
   );
   const wordCount = plainText ? plainText.split(/\s+/).length : 0;
   const pageEstimate = Math.max(1, Math.ceil(wordCount / (pageSize === 'A4' ? 500 : 550)));
+  const readability = useMemo(() => analyzeReadabilityAndKeywords(plainText), [plainText]);
 
   const applyTemplate = (id: TemplateId) => {
     const selected = TEMPLATES[id];
@@ -89,52 +215,280 @@ export default function DocumentStudioTool({ tool }: { tool: ToolDefinition }) {
     showToast({ title: 'HTML exported', description: 'A standalone, sanitized HTML document was downloaded.', variant: 'success' });
   };
 
+  const exportDirectPdf = async () => {
+    if (!markdown.trim() && !title.trim()) return;
+    setExportingPdf(true);
+    try {
+      const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
+      const pdfDoc = await PDFDocument.create();
+      const useSerif = fontFamily !== 'Arial';
+      const regularFont = await pdfDoc.embedFont(
+        useSerif ? StandardFonts.TimesRoman : StandardFonts.Helvetica,
+      );
+      const boldFont = await pdfDoc.embedFont(
+        useSerif ? StandardFonts.TimesRomanBold : StandardFonts.HelveticaBold,
+      );
+
+      const dims: [number, number] = pageSize === 'A4' ? [595.28, 841.89] : [612, 792];
+      const marginX = 56;
+      const marginY = 58;
+      const maxWidth = dims[0] - marginX * 2;
+      const baseSize = Math.max(9, Math.min(16, Number(fontSize) || 11));
+
+      let page = pdfDoc.addPage(dims);
+      let y = dims[1] - marginY;
+
+      const ensureSpace = (needed: number) => {
+        if (y - needed < marginY) {
+          page = pdfDoc.addPage(dims);
+          y = dims[1] - marginY;
+        }
+      };
+
+      const drawWrappedText = (text: string, size: number, bold: boolean, extraGap = 4) => {
+        const font = bold ? boldFont : regularFont;
+        const safe = toWinAnsiSafe(text);
+        const words = safe.split(/\s+/).filter(Boolean);
+        if (words.length === 0) {
+          y -= size * 0.8;
+          return;
+        }
+        let line = '';
+        const lineHeight = size * 1.45;
+        for (const word of words) {
+          const candidate = line ? `${line} ${word}` : word;
+          if (font.widthOfTextAtSize(candidate, size) > maxWidth && line) {
+            ensureSpace(lineHeight);
+            page.drawText(line, { x: marginX, y, size, font, color: rgb(0.09, 0.13, 0.2) });
+            y -= lineHeight;
+            line = word;
+          } else {
+            line = candidate;
+          }
+        }
+        if (line) {
+          ensureSpace(lineHeight);
+          page.drawText(line, { x: marginX, y, size, font, color: rgb(0.09, 0.13, 0.2) });
+          y -= lineHeight;
+        }
+        y -= extraGap;
+      };
+
+      // Document Title
+      const safeTitle = title.trim() || 'Untitled document';
+      drawWrappedText(safeTitle, Math.min(22, baseSize + 8), true, 8);
+      page.drawLine({
+        start: { x: marginX, y: y + 4 },
+        end: { x: dims[0] - marginX, y: y + 4 },
+        thickness: 0.75,
+        color: rgb(0.8, 0.84, 0.9),
+      });
+      y -= 10;
+
+      for (const rawLine of markdown.replace(/\r\n?/g, '\n').split('\n')) {
+        const trimmed = rawLine.trim();
+        if (!trimmed) {
+          y -= baseSize * 0.6;
+          continue;
+        }
+        const cleanedInline = trimmed
+          .replace(/!\[.*?\]\(.*?\)/g, '')
+          .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+          .replace(/\*\*(.*?)\*\*/g, '$1')
+          .replace(/__(.*?)__/g, '$1')
+          .replace(/`([^`]+)`/g, '$1');
+
+        if (cleanedInline.startsWith('### ')) {
+          drawWrappedText(cleanedInline.slice(4), baseSize + 2, true, 4);
+        } else if (cleanedInline.startsWith('## ')) {
+          drawWrappedText(cleanedInline.slice(3), baseSize + 4, true, 5);
+        } else if (cleanedInline.startsWith('# ')) {
+          drawWrappedText(cleanedInline.slice(2), baseSize + 6, true, 6);
+        } else if (/^[-*+]\s+/.test(cleanedInline)) {
+          drawWrappedText(`- ${cleanedInline.replace(/^[-*+]\s+/, '')}`, baseSize, false, 2);
+        } else if (/^\|.*\|$/.test(cleanedInline)) {
+          if (/^\|[\s-:|]+\|$/.test(cleanedInline)) continue;
+          const cells = cleanedInline
+            .split('|')
+            .map((c) => c.trim())
+            .filter(Boolean)
+            .join('  |  ');
+          drawWrappedText(cells, Math.max(9, baseSize - 1), false, 2);
+        } else {
+          drawWrappedText(cleanedInline, baseSize, false, 4);
+        }
+      }
+
+      // Page footers
+      const pages = pdfDoc.getPages();
+      pages.forEach((p, idx) => {
+        const footer = `Page ${idx + 1} of ${pages.length}`;
+        p.drawText(footer, {
+          x: dims[0] - marginX - regularFont.widthOfTextAtSize(footer, 9),
+          y: 28,
+          size: 9,
+          font: regularFont,
+          color: rgb(0.45, 0.5, 0.58),
+        });
+      });
+
+      const bytes = await pdfDoc.save();
+      const name = sanitizeFilename(safeTitle, 'document');
+      downloadBlob(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' }), `${name}.pdf`);
+      showToast({
+        title: 'PDF downloaded',
+        description: `Generated ${pages.length}-page ${pageSize} PDF directly in your browser.`,
+        variant: 'success',
+      });
+    } catch {
+      showToast({
+        title: 'PDF export failed',
+        description: 'Could not generate the PDF. Try Print / Save PDF or Export HTML.',
+        variant: 'error',
+      });
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const exportDocx = async () => {
+    if (!markdown.trim() && !title.trim()) return;
+    setExportingDocx(true);
+    try {
+      const safeTitle = title.trim() || 'Untitled document';
+      const blocks = markdownToDocxBlocks(safeTitle, markdown);
+      const blob = await buildDocxBlob({
+        title: safeTitle,
+        author: 'Toolora Document Studio',
+        theme: 'slate',
+        blocks,
+      });
+      const name = sanitizeFilename(safeTitle, 'document');
+      downloadBlob(blob, `${name}.docx`);
+      showToast({
+        title: 'Word (.docx) exported',
+        description: `Saved ${name}.docx locally in your browser.`,
+        variant: 'success',
+      });
+    } catch {
+      showToast({
+        title: 'DOCX export failed',
+        description: 'Could not generate the Word file. Try exporting HTML or PDF instead.',
+        variant: 'error',
+      });
+    } finally {
+      setExportingDocx(false);
+    }
+  };
+
   const printDocument = () => {
     const safeTitle = title.trim() || 'Toolora Document';
     const html = buildStandaloneHtmlDocument(safeTitle, rendered.safeHtml).replace(
       '</head>',
-      `<style>@page{size:${pageSize};margin:22mm}body{font-family:${fontFamily},sans-serif;font-size:${fontSize}pt;line-height:1.65;color:#172033}h1,h2,h3{break-after:avoid}table{break-inside:avoid}pre{white-space:pre-wrap}</style></head>`,
+      `<style>@page{size:${pageSize};margin:22mm}body{font-family:${fontFamily},sans-serif;font-size:${fontSize}pt;line-height:1.65;color:#172033}h1,h2,h3{break-after:avoid}table{border-collapse:collapse;width:100%;break-inside:avoid}th,td{border:1px solid #cbd5e1;padding:6px 10px;text-align:left}pre{white-space:pre-wrap}</style></head>`,
     );
-    const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-    const printWindow = window.open(url, '_blank');
-    if (!printWindow) {
-      URL.revokeObjectURL(url);
-      showToast({ title: 'Pop-up blocked', description: 'Allow pop-ups for Toolora, or use Export HTML and print the downloaded file.', variant: 'error' });
-      return;
-    }
-    printWindow.addEventListener('load', () => {
-      printWindow.focus();
-      printWindow.print();
-      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
-    }, { once: true });
+
+    const existing = document.getElementById('toolora-doc-print-frame');
+    if (existing) existing.remove();
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'toolora-doc-print-frame';
+    iframe.title = 'Document print preview';
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.style.visibility = 'hidden';
+
+    let cleanedUp = false;
+    const cleanup = () => {
+      if (cleanedUp) return;
+      cleanedUp = true;
+      iframe.remove();
+    };
+
+    iframe.onload = () => {
+      try {
+        const win = iframe.contentWindow;
+        if (!win) {
+          cleanup();
+          showToast({
+            title: 'Print unavailable',
+            description: 'Use Download PDF directly to save your document.',
+            variant: 'error',
+          });
+          return;
+        }
+        win.addEventListener('afterprint', cleanup, { once: true });
+        win.focus();
+        win.print();
+        window.setTimeout(cleanup, 15000);
+      } catch {
+        cleanup();
+        showToast({
+          title: 'Print dialog unavailable',
+          description: 'Use Download PDF directly to export your document.',
+          variant: 'error',
+        });
+      }
+    };
+
+    iframe.srcdoc = html;
+    document.body.appendChild(iframe);
   };
 
   const importFile = async (file?: File) => {
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      showToast({ title: 'File too large', description: 'Import files up to 5 MB.', variant: 'error' });
+    const extension = file.name.split('.').pop()?.toLowerCase();
+    const maxBytes = extension === 'docx' ? 10 * 1024 * 1024 : 5 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      showToast({
+        title: 'File too large',
+        description: `Import ${extension === 'docx' ? '.docx files up to 10 MB' : 'text files up to 5 MB'}.`,
+        variant: 'error',
+      });
       return;
     }
     try {
-      const source = await file.text();
-      const extension = file.name.split('.').pop()?.toLowerCase();
-      let nextMarkdown = source;
-      if (extension === 'html' || extension === 'htm') {
+      let nextMarkdown = '';
+      if (extension === 'docx') {
+        const buffer = await file.arrayBuffer();
+        const parsed = await parseDocxBuffer(buffer, file.name);
+        nextMarkdown = parsedDocxToMarkdown(parsed);
+      } else if (extension === 'html' || extension === 'htm') {
+        const source = await file.text();
         const safeHtml = (await import('dompurify')).default.sanitize(source, { USE_PROFILES: { html: true } });
         const parsed = new DOMParser().parseFromString(safeHtml, 'text/html');
         nextMarkdown = (parsed.body.innerText || parsed.body.textContent || '').trim();
       } else if (extension === 'txt') {
+        const source = await file.text();
         nextMarkdown = source.replace(/\r\n?/g, '\n').split('\n').map((line) => line.trim() ? line : '').join('\n');
-      } else if (extension !== 'md' && extension !== 'markdown') {
-        showToast({ title: 'Unsupported file', description: 'Import a .txt, .md, .markdown, .html, or .htm file.', variant: 'error' });
+      } else if (extension === 'md' || extension === 'markdown') {
+        nextMarkdown = await file.text();
+      } else {
+        showToast({
+          title: 'Unsupported file',
+          description: 'Import a .docx, .txt, .md, .markdown, .html, or .htm file.',
+          variant: 'error',
+        });
         return;
       }
       setTitle(file.name.replace(/\.[^.]+$/, '') || 'Imported document');
       setMarkdown(nextMarkdown);
       setTemplate('blank');
-      showToast({ title: 'Document imported', description: 'The file was read locally in your browser.', variant: 'success' });
-    } catch {
-      showToast({ title: 'Import failed', description: 'This file could not be read as text.', variant: 'error' });
+      showToast({
+        title: 'Document imported',
+        description: `Loaded ${file.name} locally in your browser.`,
+        variant: 'success',
+      });
+    } catch (err) {
+      showToast({
+        title: 'Import failed',
+        description: err instanceof Error ? err.message : 'This file could not be read.',
+        variant: 'error',
+      });
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
@@ -147,23 +501,28 @@ export default function DocumentStudioTool({ tool }: { tool: ToolDefinition }) {
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200">
             <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> Document content stays in this browser. No account or upload.</span>
-            <span>{wordCount.toLocaleString()} words · {rendered.characterCount.toLocaleString()} characters · about {pageEstimate} page(s)</span>
+            <span>
+              {wordCount.toLocaleString()} words · {rendered.characterCount.toLocaleString()} characters · about {pageEstimate} page(s)
+              {wordCount > 0 ? ` · Readability: ${readability.readingLevelLabel}` : ''}
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-            <button type="button" onClick={() => fileInputRef.current?.click()} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"><FileUp className="h-4 w-4" /> Import file</button>
-            <input ref={fileInputRef} type="file" accept=".txt,.md,.markdown,.html,.htm,text/plain,text/markdown,text/html" className="hidden" aria-label="Import a document file" onChange={(event) => void importFile(event.target.files?.[0])} />
-            <select aria-label="Document template" value={template} onChange={(event) => applyTemplate(event.target.value as TemplateId)} className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-950">
+            <button type="button" onClick={() => fileInputRef.current?.click()} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><FileUp className="h-4 w-4" /> Import file</button>
+            <input ref={fileInputRef} type="file" accept=".docx,.txt,.md,.markdown,.html,.htm,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/html" className="hidden" aria-label="Import a document file" onChange={(event) => void importFile(event.target.files?.[0])} />
+            <select aria-label="Document template" value={template} onChange={(event) => applyTemplate(event.target.value as TemplateId)} className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
               {Object.entries(TEMPLATES).map(([id, item]) => <option key={id} value={id}>{item.label}</option>)}
             </select>
             <span className="hidden h-6 w-px bg-slate-200 sm:block dark:bg-slate-700" />
-            <select aria-label="Page size" value={pageSize} onChange={(event) => setPageSize(event.target.value as 'A4' | 'Letter')} className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-950"><option value="A4">A4 page</option><option value="Letter">US Letter</option></select>
-            <select aria-label="Document font" value={fontFamily} onChange={(event) => setFontFamily(event.target.value as typeof fontFamily)} className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-950"><option>Arial</option><option>Georgia</option><option>Times New Roman</option></select>
-            <select aria-label="Font size" value={fontSize} onChange={(event) => setFontSize(event.target.value)} className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-950"><option value="10">10 pt</option><option value="11">11 pt</option><option value="12">12 pt</option><option value="14">14 pt</option></select>
+            <select aria-label="Page size" value={pageSize} onChange={(event) => setPageSize(event.target.value as 'A4' | 'Letter')} className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"><option value="A4">A4 page</option><option value="Letter">US Letter</option></select>
+            <select aria-label="Document font" value={fontFamily} onChange={(event) => setFontFamily(event.target.value as typeof fontFamily)} className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"><option>Arial</option><option>Georgia</option><option>Times New Roman</option></select>
+            <select aria-label="Font size" value={fontSize} onChange={(event) => setFontSize(event.target.value)} className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"><option value="10">10 pt</option><option value="11">11 pt</option><option value="12">12 pt</option><option value="14">14 pt</option></select>
             <div className="ml-auto flex flex-wrap gap-2">
-              <button type="button" onClick={exportMarkdown} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"><Download className="h-3.5 w-3.5" /> .MD</button>
-              <button type="button" onClick={exportText} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"><Download className="h-3.5 w-3.5" /> .TXT</button>
-              <button type="button" onClick={exportHtml} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"><Download className="h-3.5 w-3.5" /> .HTML</button>
+              <button type="button" onClick={exportMarkdown} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><Download className="h-3.5 w-3.5" /> .MD</button>
+              <button type="button" onClick={exportText} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><Download className="h-3.5 w-3.5" /> .TXT</button>
+              <button type="button" onClick={exportHtml} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><Download className="h-3.5 w-3.5" /> .HTML</button>
+              <button type="button" onClick={() => void exportDocx()} disabled={(!markdown.trim() && !title.trim()) || exportingDocx} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-3 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950/70"><Download className="h-3.5 w-3.5" /> {exportingDocx ? 'Building DOCX…' : '.DOCX'}</button>
+              <button type="button" onClick={() => void exportDirectPdf()} disabled={!markdown.trim() || exportingPdf} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"><FileDown className="h-3.5 w-3.5" /> {exportingPdf ? 'Building PDF…' : 'Download PDF'}</button>
               <button type="button" onClick={printDocument} disabled={!markdown.trim()} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"><Printer className="h-3.5 w-3.5" /> Print / Save PDF</button>
             </div>
           </div>
@@ -183,12 +542,12 @@ export default function DocumentStudioTool({ tool }: { tool: ToolDefinition }) {
               <div className="flex items-center justify-between"><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Live document preview</h3><span className="text-[11px] text-slate-500">{pageSize} · {fontSize} pt</span></div>
               <article className="min-h-[560px] overflow-hidden rounded-xl border border-slate-200 bg-white p-6 text-slate-900 shadow-sm dark:border-slate-700 dark:bg-white sm:p-10" style={{ fontFamily, fontSize: `${fontSize}pt`, lineHeight: 1.65 }}>
                 <h1 className="mb-6 border-b border-slate-200 pb-3 text-2xl font-bold">{title || 'Untitled document'}</h1>
-                {rendered.safeHtml ? <div className="document-studio-preview prose prose-slate max-w-none" dangerouslySetInnerHTML={{ __html: rendered.safeHtml }} /> : <div className="flex min-h-[380px] flex-col items-center justify-center text-center text-slate-400"><FileText className="mb-3 h-10 w-10" /><p className="text-sm">Your document preview will appear here.</p></div>}
+                {rendered.safeHtml ? <div className="document-studio-preview max-w-none" dangerouslySetInnerHTML={{ __html: rendered.safeHtml }} /> : <div className="flex min-h-[380px] flex-col items-center justify-center text-center text-slate-400"><FileText className="mb-3 h-10 w-10" /><p className="text-sm">Your document preview will appear here.</p></div>}
               </article>
             </section>
           </div>
 
-          <p className="text-xs leading-5 text-slate-500">Import supports plain text, Markdown, and HTML files up to 5 MB. Export supports Markdown, plain text, and sanitized HTML. Use Print / Save PDF to create a PDF through your browser’s print dialog. DOCX import/export and advanced page-layout features are not included in this version.</p>
+          <p className="text-xs leading-5 text-slate-500">Import supports Microsoft Word (.docx up to 10 MB) as well as plain text, Markdown, and HTML files up to 5 MB. Export supports .DOCX, Markdown, plain text, sanitized HTML, direct browser-generated PDF, and print dialog output.</p>
         </div>
       }
     />

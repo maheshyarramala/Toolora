@@ -31,6 +31,9 @@ export interface AudioConversionOptions {
   sampleRate: number; // 0 = keep original
   channels: 'original' | 'mono' | 'stereo';
   audioBitsPerSecond?: number;
+  gainPercent?: number; // 0..200 (100 = unity)
+  fadeInSec?: number;
+  fadeOutSec?: number;
   signal?: AbortSignal;
   onProgress?: (percent: number, message: string) => void;
 }
@@ -163,6 +166,113 @@ export function sliceAudioChannels(
     channelData: sliced,
     durationSeconds: length / sampleRate,
     length,
+  };
+}
+
+/**
+ * Pure PCM gain processor with soft clamp at [-1, 1].
+ */
+export function applyAudioGain(channelData: Float32Array[], gainPercent: number): Float32Array[] {
+  const safePercent = Math.max(0, Math.min(300, Number.isFinite(gainPercent) ? gainPercent : 100));
+  if (safePercent === 100) {
+    return channelData.map((ch) => new Float32Array(ch));
+  }
+  const factor = safePercent / 100;
+  return channelData.map((ch) => {
+    const out = new Float32Array(ch.length);
+    for (let i = 0; i < ch.length; i += 1) {
+      const scaled = ch[i] * factor;
+      out[i] = scaled > 1 ? 1 : scaled < -1 ? -1 : scaled;
+    }
+    return out;
+  });
+}
+
+/**
+ * Pure PCM fade-in and fade-out envelope processor.
+ */
+export function applyAudioFade(
+  channelData: Float32Array[],
+  sampleRate: number,
+  fadeInSec = 0,
+  fadeOutSec = 0,
+  curve: 'linear' | 'exponential' = 'linear',
+): Float32Array[] {
+  if (channelData.length === 0 || channelData[0].length === 0) return [];
+  const totalSamples = channelData[0].length;
+  const fadeInSamples = Math.min(totalSamples, Math.max(0, Math.round(fadeInSec * sampleRate)));
+  const fadeOutSamples = Math.min(totalSamples, Math.max(0, Math.round(fadeOutSec * sampleRate)));
+
+  if (fadeInSamples === 0 && fadeOutSamples === 0) {
+    return channelData.map((ch) => new Float32Array(ch));
+  }
+
+  return channelData.map((ch) => {
+    const out = new Float32Array(ch);
+    for (let i = 0; i < fadeInSamples; i += 1) {
+      const t = i / Math.max(1, fadeInSamples);
+      const gain = curve === 'exponential' ? t * t : t;
+      out[i] *= gain;
+    }
+    for (let i = 0; i < fadeOutSamples; i += 1) {
+      const idx = totalSamples - 1 - i;
+      if (idx < 0) break;
+      const t = i / Math.max(1, fadeOutSamples);
+      const gain = curve === 'exponential' ? t * t : t;
+      out[idx] *= gain;
+    }
+    return out;
+  });
+}
+
+/**
+ * Sample-accurately concatenates multiple decoded audio clips into a single continuous buffer.
+ */
+export async function mergeDecodedAudioBuffers(
+  clips: DecodedAudioData[],
+  targetSampleRate = 44100,
+  channelsMode: 'original' | 'mono' | 'stereo' = 'stereo',
+): Promise<DecodedAudioData> {
+  if (clips.length === 0) {
+    throw new Error('Provide at least one decoded audio clip to merge.');
+  }
+  const normalizedClips: Float32Array[][] = [];
+  let totalFrames = 0;
+  let effectiveChannels = 1;
+
+  for (const clip of clips) {
+    const prepared = await resampleAndMixChannels(
+      clip.channelData,
+      clip.sampleRate,
+      targetSampleRate,
+      channelsMode === 'original' ? (clips.some((c) => c.numberOfChannels > 1) ? 'stereo' : 'mono') : channelsMode,
+    );
+    effectiveChannels = prepared.numberOfChannels;
+    normalizedClips.push(prepared.channelData);
+    totalFrames += prepared.channelData[0]?.length ?? 0;
+  }
+
+  if (totalFrames === 0) {
+    throw new Error('Merged audio contains zero samples.');
+  }
+
+  const mergedChannels = Array.from({ length: effectiveChannels }, () => new Float32Array(totalFrames));
+  let offset = 0;
+  for (const clipChannels of normalizedClips) {
+    const frames = clipChannels[0]?.length ?? 0;
+    for (let ch = 0; ch < effectiveChannels; ch += 1) {
+      const src = clipChannels[ch] ?? clipChannels[0];
+      mergedChannels[ch].set(src, offset);
+    }
+    offset += frames;
+  }
+
+  return {
+    sampleRate: targetSampleRate,
+    numberOfChannels: effectiveChannels,
+    duration: totalFrames / targetSampleRate,
+    length: totalFrames,
+    channelData: mergedChannels,
   };
 }
 
@@ -545,13 +655,25 @@ export async function convertAudioFile(
     );
   }
 
-  options.onProgress?.(35, 'Processing sample rate and channels...');
+  options.onProgress?.(35, 'Processing sample rate, channels, and DSP...');
   const processed = await resampleAndMixChannels(
     decoded.channelData,
     decoded.sampleRate,
     options.sampleRate,
     options.channels,
   );
+  let dspChannels = processed.channelData;
+  if (options.gainPercent !== undefined && options.gainPercent !== 100) {
+    dspChannels = applyAudioGain(dspChannels, options.gainPercent);
+  }
+  if ((options.fadeInSec ?? 0) > 0 || (options.fadeOutSec ?? 0) > 0) {
+    dspChannels = applyAudioFade(
+      dspChannels,
+      processed.sampleRate,
+      options.fadeInSec ?? 0,
+      options.fadeOutSec ?? 0,
+    );
+  }
 
   if (options.signal?.aborted) {
     throw new Error('Audio conversion was cancelled.');
@@ -561,7 +683,7 @@ export async function convertAudioFile(
   if (options.format.engine === 'wav-pcm') {
     options.onProgress?.(70, `Encoding ${options.format.bitDepth ?? 16}-bit WAV PCM...`);
     const wavBuffer = encodeWavFromChannels(
-      processed.channelData,
+      dspChannels,
       processed.sampleRate,
       options.format.bitDepth ?? 16,
     );
@@ -572,7 +694,7 @@ export async function convertAudioFile(
     options.onProgress?.(100, 'WAV conversion complete.');
   } else {
     blob = await encodeAudioWithMediaRecorder(
-      processed.channelData,
+      dspChannels,
       processed.sampleRate,
       options.format.mimeType,
       options.audioBitsPerSecond ?? 128_000,
@@ -585,7 +707,7 @@ export async function convertAudioFile(
     blob,
     fileName: outFileName,
     mimeType: options.format.mimeType,
-    durationSeconds: processed.channelData[0].length / processed.sampleRate,
+    durationSeconds: dspChannels[0].length / processed.sampleRate,
     sampleRate: processed.sampleRate,
     numberOfChannels: processed.numberOfChannels,
     sizeBytes: blob.size,
@@ -600,6 +722,9 @@ export async function trimDecodedAudio(
     endSec: number;
     format: AudioExportFormatOption;
     audioBitsPerSecond?: number;
+    gainPercent?: number;
+    fadeInSec?: number;
+    fadeOutSec?: number;
     signal?: AbortSignal;
     onProgress?: (percent: number, message: string) => void;
   },
@@ -615,12 +740,24 @@ export async function trimDecodedAudio(
     options.startSec,
     options.endSec,
   );
+  let dspChannels = sliced.channelData;
+  if (options.gainPercent !== undefined && options.gainPercent !== 100) {
+    dspChannels = applyAudioGain(dspChannels, options.gainPercent);
+  }
+  if ((options.fadeInSec ?? 0) > 0 || (options.fadeOutSec ?? 0) > 0) {
+    dspChannels = applyAudioFade(
+      dspChannels,
+      decoded.sampleRate,
+      options.fadeInSec ?? 0,
+      options.fadeOutSec ?? 0,
+    );
+  }
 
   let blob: Blob;
   if (options.format.engine === 'wav-pcm') {
     options.onProgress?.(70, 'Encoding trimmed WAV output...');
     const wavBuffer = encodeWavFromChannels(
-      sliced.channelData,
+      dspChannels,
       decoded.sampleRate,
       options.format.bitDepth ?? 16,
     );
@@ -631,7 +768,7 @@ export async function trimDecodedAudio(
     options.onProgress?.(100, 'Trimmed audio ready.');
   } else {
     blob = await encodeAudioWithMediaRecorder(
-      sliced.channelData,
+      dspChannels,
       decoded.sampleRate,
       options.format.mimeType,
       options.audioBitsPerSecond ?? 128_000,
@@ -646,7 +783,7 @@ export async function trimDecodedAudio(
     mimeType: options.format.mimeType,
     durationSeconds: sliced.durationSeconds,
     sampleRate: decoded.sampleRate,
-    numberOfChannels: sliced.channelData.length,
+    numberOfChannels: dspChannels.length,
     sizeBytes: blob.size,
   };
 }

@@ -1,27 +1,41 @@
-# Photo Editor Studio
+# Toolora Photo Editor Studio (#108)
 
-## Library selection
+## Overview
 
-Research checked on 2026-12-11:
+Photo Editor Studio is a 100% browser-local, non-destructive image editor and batch image processor built into Toolora. All pixel adjustments, creative effects, raster masks, project saves, and exports execute locally in your browser without uploading user images to external servers.
 
-- **Fabric.js 7.4.0** ([GitHub](https://github.com/fabricjs/fabric.js), [npm](https://www.npmjs.com/package/fabric)) is used for the interactive scene because its object model covers selectable image layers, editable text, shapes, freehand paths, transforms, ordering, canvas JSON, and image filters in one browser library.
-- License: MIT. TypeScript declarations are shipped in the npm package. Fabric is canvas-based and is integrated imperatively through a React effect; it is not a React-only component library.
-- Bundlephobia reports approximately 299 KB minified / 92 KB gzip and no bundled production dependencies for the 7.4.0 browser entry. The editor itself is lazy-loaded, keeping this dependency out of unrelated routes.
-- The package also declares optional Node adapters `canvas` (MIT) and `jsdom` (MIT); they are not used in the browser app. These optional packages can be installed by npm and may include native install steps.
-- Fabric's published repository advisories include older SVG serialization/XSS issues. Version 7.4.0 is newer than the published affected ranges (`<=7.3.1` and `<=7.1.0`). The editor does not export SVG or render Fabric SVG output, rejects non-embedded image sources in imported project JSON, and does not accept SVG uploads.
-- The existing Toolora image engine remains responsible for file validation, local image decoding, safe pixel limits, and native PNG/JPEG/WebP encoding.
+## Architecture
 
-## Processing and privacy
+- **Studio Orchestrator**: `src/tools/image/PhotoEditorStudioTool.tsx`
+- **Modular Workspace Panels**: `src/components/image/photoEditor/`
+  - `PhotoEditorTopBar.tsx` — File operations, canvas presets, Undo/Redo history counter, zoom controls, Grid/Snap, Before/After toggle, Studio/Batch mode switcher, Local Drafts drawer, and Export launch.
+  - `PhotoEditorLeftRail.tsx` — Vertical tool rail (`V` Select, `H` Pan, `C` Crop, `B` Brush, `E` Mask Hide, `M` Mask Reveal, `T` Text, `R` Shape, Adjustment Layer).
+  - `PhotoEditorLayersPanel.tsx` — Drag-and-drop layer reordering, live thumbnails, multi-select checkboxes, Group/Ungroup, inline rename, lock/visibility/opacity, 9 canvas blend modes (`Normal`, `Multiply`, `Screen`, `Overlay`, `Darken`, `Lighten`, `Soft Light`, `Hard Light`, `Difference`), and confirm-on-delete.
+  - `PhotoEditorAdjustmentsPanel.tsx` — 19 non-destructive pixel controls (Exposure, Brightness, Contrast, Highlights, Shadows, Whites, Blacks, Gamma, Saturation, Vibrance, Temperature, Tint, Hue, Red/Green/Blue Balance, Grayscale, Black & White, Sharpness, Clarity, Noise Reduction) with synced sliders, numeric inputs, individual resets, and Before/After compare.
+  - `PhotoEditorEffectsPanel.tsx` — 12 look presets, Gaussian Blur, Motion Blur + Angle, Vignette, Film Grain, Pixelate, Posterize, Duotone, Sepia, Color Pop, Background Focus Blur, Object Drop Shadow, and Border/Frame styles (`solid`, `double`, `polaroid`, `rounded`).
+  - `PhotoEditorMaskPanel.tsx` — Non-destructive raster layer masks with Hide/Reveal brush painting directly on the canvas, brush size/hardness/opacity, Invert Mask, Rubylith mask overlay preview, Linear/Radial gradient mask generators, and confirm-before-apply/remove.
+  - `PhotoEditorCropTransformPanel.tsx` — Free/fixed/custom aspect-ratio cropping with visual canvas overlay, exact degree rotation, straighten slider (`-45°..+45°`), Flip H/V, Perspective Tilt/Skew (`skewX`/`skewY`), canvas resize/extension (px or %), and transparent or solid background fill.
+  - `PhotoEditorExportPanel.tsx` — Dedicated export dialog with social/web presets, dimension/scale controls, quality slider, transparent/matte toggle, live size estimate, verified-only AVIF detection, honest vector-only SVG export guard, and Toolora Project JSON export.
+  - `PhotoEditorBatchPanel.tsx` — Multi-file drag-and-drop batch editor with thumbnail queue, per-file selection, aspect-ratio crop, resize modes, format conversion, quality compression, filter presets & adjustments, text watermark, token rename patterns, progress bar, cancel via `AbortController`, per-file error recovery, individual download, and ZIP archive export.
+- **Core Services**:
+  - `src/services/image/imageFilters.ts` — Pure RGBA pixel-processing engine shared across interactive preview, Web Worker export, and Batch Editor.
+  - `src/services/image/photoMaskService.ts` — Pure non-destructive raster mask painting, inversion, gradient generation, and alpha compositing.
+  - `src/services/image/photoEditorService.ts` — Versioned Toolora Project schema (v2 with full v1 backward compatibility), recursive group validation, strict remote-URL blocking, sanitized SVG/raster import, worker orchestration, and honest SVG/raster export.
+  - `src/services/image/photoProjectStorage.ts` — Opt-in local IndexedDB draft storage (`toolora_photo_projects_v1`).
+  - `src/services/image/photoBatchService.ts` — Browser-local batch processing pipeline with strict canvas and `ImageBitmap` disposal.
+  - `src/workers/photoEditorFilter.worker.ts` — OffscreenCanvas Web Worker for off-main-thread high-resolution pixel filtering.
 
-Image files are validated and decoded locally. CPU-heavy pixel adjustments on filtered image layers are sent to a dedicated OffscreenCanvas worker for export when available; the worker is bundled with the app and has no external data/model downloads. If OffscreenCanvas workers are unavailable, Fabric's browser-local filter backend is used. Browser-native image decoding, WebGL, canvas operations, and encoding vary by device.
+## Security & Privacy Boundaries
 
-Photo projects are explicit JSON downloads that embed image data so they can be reopened without external image URLs. Projects are not automatically written to localStorage. The editor caps canvas size using the existing 8,192-pixel / 40-megapixel validation, imported projects at 100 MB, and scene layers at 500.
+- **Zero External Uploads**: All decoding, masking, filtering, batching, and exporting run strictly inside the user's browser.
+- **Input Validation & SVG Sanitization**: Uploaded files undergo extension, size, and magic-byte validation (`validateFiles`). Imported SVGs are sanitized via `sanitizeSvgText` before decoding to raster canvases so embedded scripts or event handlers can never execute.
+- **Project File Sandboxing**: `parsePhotoEditorProject` enforces strict size (100 MB), object count (500), group nesting depth (8), allowlisted object types, and rejects all remote `http:`/`https:`/`blob:`/`file:`/`javascript:` asset URLs.
+- **Memory Management**: Temporary canvases are zeroed via `releaseCanvas`, `ImageBitmap` objects are explicitly `.close()`d, and batch thumbnail Object URLs are revoked on removal and unmount.
 
-## Functional boundaries
+## Honest Limitations
 
-- Raster input is supported (PNG, JPEG, WebP, AVIF, GIF, BMP); SVG is intentionally excluded.
-- Animated GIFs are edited as a still browser-decoded frame.
-- Screenshot editing uses clipboard paste or local file import; the application does not capture the display or browser page.
-- Crop changes the canvas bounds and shifts artwork; it is a visual crop, not destructive sanitization of hidden source pixels in the saved project.
-- PNG and WebP support transparency. JPEG export is flattened against the selected canvas color or white when the canvas background is transparent.
-- Filter display and output depend on browser support and available memory. Filtered layer pixel operations run off the main thread through OffscreenCanvas where supported.
+- **Color Space**: Browser 2D Canvas renders and exports in standard **sRGB** (no Wide Gamut Display-P3 or CMYK ICC profile embedding).
+- **Camera Metadata**: Canvas raster export automatically strips EXIF, IPTC, and XMP camera metadata.
+- **AVIF Encoding**: Enabled only when the user's browser genuinely encodes `image/avif` on canvas; otherwise clearly marked unsupported.
+- **SVG Export**: Strictly limited to vector-only compositions (text, shapes, paths). Compositions containing raster photo layers are honestly prevented from exporting as fake editable SVGs.
+- **Perspective Transform**: Implemented via 2D affine horizontal/vertical skew (`skewX`/`skewY`) rather than 4-point projective homography warping.

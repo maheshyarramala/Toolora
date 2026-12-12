@@ -1,8 +1,10 @@
 import {
+  calculateCashFlowSummary,
   calculateCommercialTotals,
   calculateExpenseReportSummary,
   calculatePayslipTotals,
   calculateProfitLossSummary,
+  type CashFlowStatementData,
   type CommercialDocumentData,
   type ExpenseReportData,
   type PayslipDocumentData,
@@ -10,6 +12,7 @@ import {
   type ReceiptDocumentData,
 } from './businessDocTypes';
 import { formatPdfMoneyFromMinor, toMinorUnits } from './moneyMath';
+import { buildUpiQrPayload, generateQrDataUrl } from '../qr/qrBarcodeService';
 
 const PAGE_W = 595.28; // A4 width in pt
 const PAGE_H = 841.89; // A4 height in pt
@@ -194,14 +197,16 @@ async function createPdfContext() {
  */
 export async function generateCommercialDocPdf(doc: CommercialDocumentData): Promise<Uint8Array> {
   const ctx = await createPdfContext();
-  const totals = calculateCommercialTotals(doc.items, doc.discount, doc.tax);
+  const totals = calculateCommercialTotals(doc.items, doc.discount, doc.tax, Boolean(doc.roundOff));
 
   const docTitle =
     doc.kind === 'invoice'
       ? 'INVOICE'
       : doc.kind === 'quotation'
         ? 'QUOTATION'
-        : 'PURCHASE ORDER';
+        : doc.kind === 'delivery-challan'
+          ? 'DELIVERY CHALLAN'
+          : 'PURCHASE ORDER';
 
   const logoImg = await embedDataUrlImage(ctx.pdfDoc, doc.logoDataUrl);
   const topY = ctx.getY();
@@ -419,6 +424,13 @@ export async function generateCommercialDocPdf(doc: CommercialDocumentData): Pro
       formatPdfMoneyFromMinor(totals.igstMinor, doc.currency),
     );
   }
+  if (totals.roundOffMinor !== 0) {
+    const sign = totals.roundOffMinor > 0 ? '+' : '-';
+    drawSummaryRow(
+      'Round Off',
+      `${sign}${formatPdfMoneyFromMinor(Math.abs(totals.roundOffMinor), doc.currency)}`,
+    );
+  }
   drawSummaryRow(
     'Grand Total',
     formatPdfMoneyFromMinor(totals.grandTotalMinor, doc.currency),
@@ -443,6 +455,117 @@ export async function generateCommercialDocPdf(doc: CommercialDocumentData): Pro
     ctx.setY(ctx.getY() - 13);
     ctx.drawWrapped(body, MARGIN, CONTENT_W, { size: 9, color: [0.3, 0.35, 0.42] });
     ctx.setY(ctx.getY() - 8);
+  }
+
+  const sigImg = await embedDataUrlImage(ctx.pdfDoc, doc.signatureDataUrl);
+
+  // Optional scannable UPI Payment QR block
+  let upiQrImg: import('pdf-lib').PDFImage | null = null;
+  let upiIdLabel = '';
+  let upiPayeeLabel = '';
+  let upiAmountLabel = '';
+  if (doc.upiPayment?.enabled && doc.upiPayment.upiId.trim()) {
+    const built = buildUpiQrPayload({
+      upiId: doc.upiPayment.upiId,
+      payeeName: doc.upiPayment.payeeName || doc.sender.name || 'Merchant',
+      amount: doc.upiPayment.includeAmount ? totals.grandTotalMinor / 100 : undefined,
+      note: doc.upiPayment.note || doc.documentNumber,
+      currency: 'INR',
+    });
+    if (built.valid) {
+      try {
+        const qrDataUrl = await generateQrDataUrl(built.payload, {
+          width: 220,
+          margin: 1,
+          errorCorrectionLevel: 'M',
+          darkColor: '#0F172A',
+          lightColor: '#FFFFFF',
+        });
+        upiQrImg = await embedDataUrlImage(ctx.pdfDoc, qrDataUrl);
+        upiIdLabel = doc.upiPayment.upiId.trim();
+        upiPayeeLabel = (doc.upiPayment.payeeName || doc.sender.name || '').trim();
+        if (doc.upiPayment.includeAmount) {
+          upiAmountLabel = formatPdfMoneyFromMinor(totals.grandTotalMinor, doc.currency);
+        }
+      } catch {
+        upiQrImg = null;
+      }
+    }
+  }
+
+  if (upiQrImg || sigImg) {
+    const blockHeight = upiQrImg ? 98 : 72;
+    ctx.ensureSpace(blockHeight + 12);
+    const blockTopY = ctx.getY();
+    let lowestY = blockTopY;
+
+    if (upiQrImg) {
+      const boxW = 248;
+      const boxH = 88;
+      const boxY = blockTopY - boxH;
+      ctx.getPage().drawRectangle({
+        x: MARGIN,
+        y: boxY,
+        width: boxW,
+        height: boxH,
+        color: ctx.rgb(0.97, 0.98, 1),
+        borderColor: ctx.rgb(0.84, 0.88, 0.96),
+        borderWidth: 0.75,
+      });
+      const qrSize = 72;
+      ctx.getPage().drawImage(upiQrImg, {
+        x: MARGIN + 8,
+        y: boxY + 8,
+        width: qrSize,
+        height: qrSize,
+      });
+      const textX = MARGIN + qrSize + 18;
+      ctx.drawText('SCAN TO PAY VIA UPI', textX, blockTopY - 20, {
+        size: 8.5,
+        bold: true,
+        color: [0.2, 0.25, 0.68],
+      });
+      ctx.drawText(upiIdLabel, textX, blockTopY - 35, {
+        size: 9,
+        bold: true,
+        color: [0.08, 0.12, 0.18],
+      });
+      if (upiPayeeLabel) {
+        ctx.drawText(upiPayeeLabel.slice(0, 28), textX, blockTopY - 49, {
+          size: 8.5,
+          color: [0.35, 0.4, 0.48],
+        });
+      }
+      if (upiAmountLabel) {
+        ctx.drawText(`Amount: ${upiAmountLabel}`, textX, blockTopY - 63, {
+          size: 8.5,
+          bold: true,
+          color: [0.05, 0.45, 0.3],
+        });
+      }
+      ctx.drawText('GPay / PhonePe / Paytm / BHIM', textX, blockTopY - 77, {
+        size: 7.5,
+        color: [0.45, 0.5, 0.58],
+      });
+      lowestY = Math.min(lowestY, boxY - 8);
+    }
+
+    if (sigImg) {
+      const scale = Math.min(120 / sigImg.width, 40 / sigImg.height, 1);
+      const w = sigImg.width * scale;
+      const h = sigImg.height * scale;
+      const sigY = blockTopY - h - (upiQrImg ? 22 : 0);
+      ctx.getPage().drawImage(sigImg, { x: PAGE_W - MARGIN - w, y: sigY, width: w, height: h });
+      ctx.drawText('Authorized Signatory', PAGE_W - MARGIN, sigY - 12, {
+        size: 8.5,
+        bold: true,
+        color: [0.35, 0.4, 0.48],
+        alignRight: true,
+      });
+      lowestY = Math.min(lowestY, sigY - 22);
+    }
+
+    ctx.setY(lowestY);
   }
 
   ctx.drawFooterNote('User-generated document created locally with Toolora (not a certified tax/legal filing).');
@@ -995,4 +1118,96 @@ export async function generateBusinessCardPdf(
   p2.drawImage(backImg, { x: 0, y: 0, width: cardW, height: cardH });
 
   return pdfDoc.save();
+}
+
+/**
+ * Generates Cash Flow Statement PDF (#55 extension).
+ */
+export async function generateCashFlowPdf(doc: CashFlowStatementData): Promise<Uint8Array> {
+  const ctx = await createPdfContext();
+  const s = calculateCashFlowSummary(doc);
+
+  ctx.drawText(doc.businessName || 'Business Name', MARGIN, ctx.getY(), { size: 16, bold: true });
+  ctx.drawText('CASH FLOW STATEMENT', PAGE_W - MARGIN, ctx.getY(), {
+    size: 14,
+    bold: true,
+    color: [0.24, 0.28, 0.72],
+    alignRight: true,
+  });
+  ctx.setY(ctx.getY() - 16);
+  ctx.drawText(`Reporting Period: ${doc.reportingPeriod || '-'}`, MARGIN, ctx.getY(), {
+    size: 9.5,
+    color: [0.35, 0.4, 0.48],
+  });
+  ctx.setY(ctx.getY() - 14);
+  ctx.drawRule();
+
+  const drawCashSection = (
+    title: string,
+    items: { label: string; amount: number; direction: 'inflow' | 'outflow' }[],
+    netMinor: number,
+  ) => {
+    ctx.ensureSpace(40);
+    ctx.drawText(title.toUpperCase(), MARGIN, ctx.getY(), {
+      size: 9,
+      bold: true,
+      color: [0.24, 0.28, 0.72],
+    });
+    ctx.setY(ctx.getY() - 15);
+    for (const item of items) {
+      ctx.ensureSpace(16);
+      const signedMinor = item.direction === 'inflow' ? toMinorUnits(item.amount) : -toMinorUnits(item.amount);
+      ctx.drawText(item.label || 'Cash item', MARGIN + 10, ctx.getY(), { size: 9.5 });
+      ctx.drawText(
+        `${signedMinor < 0 ? '-' : '+'}${formatPdfMoneyFromMinor(Math.abs(signedMinor), doc.currency)}`,
+        PAGE_W - MARGIN - 6,
+        ctx.getY(),
+        { size: 9.5, alignRight: true },
+      );
+      ctx.setY(ctx.getY() - 15);
+    }
+    ctx.drawText(`Net ${title}`, MARGIN + 10, ctx.getY(), { size: 9.5, bold: true });
+    ctx.drawText(
+      `${netMinor < 0 ? '-' : ''}${formatPdfMoneyFromMinor(Math.abs(netMinor), doc.currency)}`,
+      PAGE_W - MARGIN - 6,
+      ctx.getY(),
+      { size: 9.5, bold: true, alignRight: true },
+    );
+    ctx.setY(ctx.getY() - 20);
+  };
+
+  drawCashSection('Operating Activities', doc.operatingItems, s.operatingNetMinor);
+  drawCashSection('Investing Activities', doc.investingItems, s.investingNetMinor);
+  drawCashSection('Financing Activities', doc.financingItems, s.financingNetMinor);
+
+  ctx.drawRule();
+  ctx.drawText('Opening Cash Balance', MARGIN, ctx.getY(), { size: 10 });
+  ctx.drawText(formatPdfMoneyFromMinor(s.openingCashMinor, doc.currency), PAGE_W - MARGIN - 6, ctx.getY(), {
+    size: 10,
+    alignRight: true,
+  });
+  ctx.setY(ctx.getY() - 16);
+  ctx.drawText('Net Cash Movement', MARGIN, ctx.getY(), { size: 10, bold: true });
+  ctx.drawText(
+    `${s.netCashChangeMinor < 0 ? '-' : '+'}${formatPdfMoneyFromMinor(Math.abs(s.netCashChangeMinor), doc.currency)}`,
+    PAGE_W - MARGIN - 6,
+    ctx.getY(),
+    { size: 10, bold: true, alignRight: true },
+  );
+  ctx.setY(ctx.getY() - 22);
+
+  ctx.drawText('CLOSING CASH BALANCE', MARGIN, ctx.getY(), {
+    size: 12,
+    bold: true,
+    color: [0.16, 0.2, 0.56],
+  });
+  ctx.drawText(formatPdfMoneyFromMinor(s.closingCashMinor, doc.currency), PAGE_W - MARGIN - 6, ctx.getY(), {
+    size: 12,
+    bold: true,
+    alignRight: true,
+    color: [0.16, 0.2, 0.56],
+  });
+
+  ctx.drawFooterNote('User-generated cash flow summary — not an audited financial statement.');
+  return ctx.pdfDoc.save();
 }

@@ -1,20 +1,24 @@
 import React, { useMemo, useState } from 'react';
-import { Globe, Mail, MessageSquare, Phone } from 'lucide-react';
+import { Globe, IndianRupee, Mail, MessageCircle, MessageSquare, Phone } from 'lucide-react';
 import { ToolWorkspace } from '../../components/engine/ToolWorkspace';
 import { QrPreviewPanel } from '../../components/qr/QrPreviewPanel';
 import {
   buildEmailQrPayload,
   buildPhoneQrPayload,
   buildSmsQrPayload,
+  buildUpiQrPayload,
+  buildWhatsAppQrPayload,
   DEFAULT_QR_OPTIONS,
   type QrRenderOptions,
 } from '../../services/qr/qrBarcodeService';
 import type { ToolWorkspaceProps } from '../../types/tool';
 
-type QrMode = 'text' | 'email' | 'phone' | 'sms';
+type QrMode = 'text' | 'upi' | 'whatsapp' | 'email' | 'phone' | 'sms';
 
 const MODE_TABS: Array<{ id: QrMode; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'text', label: 'URL / Text', icon: Globe },
+  { id: 'upi', label: 'UPI Pay', icon: IndianRupee },
+  { id: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
   { id: 'email', label: 'Email', icon: Mail },
   { id: 'phone', label: 'Phone', icon: Phone },
   { id: 'sms', label: 'SMS', icon: MessageSquare },
@@ -23,6 +27,12 @@ const MODE_TABS: Array<{ id: QrMode; label: string; icon: React.ComponentType<{ 
 export const QrCodeGeneratorTool: React.FC<ToolWorkspaceProps> = ({ tool }) => {
   const [mode, setMode] = useState<QrMode>('text');
   const [textValue, setTextValue] = useState('https://toolora.app');
+  const [upiId, setUpiId] = useState('merchant@okaxis');
+  const [upiName, setUpiName] = useState('Northstar Studio');
+  const [upiAmount, setUpiAmount] = useState('');
+  const [upiNote, setUpiNote] = useState('Invoice Payment');
+  const [waPhone, setWaPhone] = useState('+919876543210');
+  const [waMessage, setWaMessage] = useState('Hi! I would like to connect.');
   const [emailTo, setEmailTo] = useState('hello@example.com');
   const [emailSubject, setEmailSubject] = useState('Quick Question');
   const [emailBody, setEmailBody] = useState('');
@@ -46,6 +56,19 @@ export const QrCodeGeneratorTool: React.FC<ToolWorkspaceProps> = ({ tool }) => {
         }
         return { payload: trimmed, error: undefined };
       }
+      case 'upi': {
+        const res = buildUpiQrPayload({
+          upiId,
+          payeeName: upiName,
+          amount: upiAmount,
+          note: upiNote,
+        });
+        return { payload: res.valid ? res.payload : '', error: res.error };
+      }
+      case 'whatsapp': {
+        const res = buildWhatsAppQrPayload({ phone: waPhone, message: waMessage });
+        return { payload: res.valid ? res.payload : '', error: res.error };
+      }
       case 'email': {
         const res = buildEmailQrPayload({
           to: emailTo,
@@ -63,11 +86,41 @@ export const QrCodeGeneratorTool: React.FC<ToolWorkspaceProps> = ({ tool }) => {
         return { payload: res.valid ? res.payload : '', error: res.error };
       }
     }
-  }, [mode, textValue, emailTo, emailSubject, emailBody, phoneValue, smsPhone, smsBody]);
+  }, [
+    mode,
+    textValue,
+    upiId,
+    upiName,
+    upiAmount,
+    upiNote,
+    waPhone,
+    waMessage,
+    emailTo,
+    emailSubject,
+    emailBody,
+    phoneValue,
+    smsPhone,
+    smsBody,
+  ]);
+
+  const handleModeSwitch = (nextMode: QrMode) => {
+    setMode(nextMode);
+    if (nextMode === 'upi' && (qrOptions.frameText === 'SCAN ME' || !qrOptions.frameText)) {
+      setQrOptions((prev) => ({ ...prev, frameText: 'SCAN TO PAY' }));
+    } else if (nextMode === 'whatsapp' && qrOptions.frameText === 'SCAN TO PAY') {
+      setQrOptions((prev) => ({ ...prev, frameText: 'CHAT ON WHATSAPP' }));
+    }
+  };
 
   const handleReset = () => {
     setMode('text');
     setTextValue('https://toolora.app');
+    setUpiId('merchant@okaxis');
+    setUpiName('Northstar Studio');
+    setUpiAmount('');
+    setUpiNote('Invoice Payment');
+    setWaPhone('+919876543210');
+    setWaMessage('Hi! I would like to connect.');
     setEmailTo('hello@example.com');
     setEmailSubject('Quick Question');
     setEmailBody('');
@@ -92,7 +145,7 @@ export const QrCodeGeneratorTool: React.FC<ToolWorkspaceProps> = ({ tool }) => {
                     type="button"
                     role="tab"
                     aria-selected={active}
-                    onClick={() => setMode(tab.id)}
+                    onClick={() => handleModeSwitch(tab.id)}
                     className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold border transition-colors ${
                       active
                         ? 'bg-blue-600 text-white border-blue-600'
@@ -125,6 +178,121 @@ export const QrCodeGeneratorTool: React.FC<ToolWorkspaceProps> = ({ tool }) => {
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Tip: Shorter URLs produce simpler QR grids that scan faster from a distance.
                 </p>
+              </div>
+            )}
+
+            {mode === 'upi' && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="qr-upi-id"
+                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                    >
+                      UPI ID (VPA)
+                    </label>
+                    <input
+                      id="qr-upi-id"
+                      type="text"
+                      value={upiId}
+                      onChange={(e) => setUpiId(e.target.value)}
+                      placeholder="merchant@okaxis"
+                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="qr-upi-name"
+                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                    >
+                      Payee / Business Name
+                    </label>
+                    <input
+                      id="qr-upi-name"
+                      type="text"
+                      value={upiName}
+                      onChange={(e) => setUpiName(e.target.value)}
+                      placeholder="Your Shop or Name"
+                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="qr-upi-amount"
+                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                    >
+                      Amount in INR (Optional)
+                    </label>
+                    <input
+                      id="qr-upi-amount"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={upiAmount}
+                      onChange={(e) => setUpiAmount(e.target.value)}
+                      placeholder="Leave empty for any amount"
+                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="qr-upi-note"
+                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                    >
+                      Transaction Note (Optional)
+                    </label>
+                    <input
+                      id="qr-upi-note"
+                      type="text"
+                      value={upiNote}
+                      onChange={(e) => setUpiNote(e.target.value)}
+                      placeholder="Order #1024"
+                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Compatible with GPay, PhonePe, Paytm, BHIM, and all NPCI UPI payment apps.
+                </p>
+              </div>
+            )}
+
+            {mode === 'whatsapp' && (
+              <div className="space-y-3">
+                <div>
+                  <label
+                    htmlFor="qr-wa-phone"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                  >
+                    WhatsApp Number (with Country Code)
+                  </label>
+                  <input
+                    id="qr-wa-phone"
+                    type="tel"
+                    value={waPhone}
+                    onChange={(e) => setWaPhone(e.target.value)}
+                    placeholder="+919876543210"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="qr-wa-message"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                  >
+                    Pre-filled WhatsApp Message (Optional)
+                  </label>
+                  <textarea
+                    id="qr-wa-message"
+                    rows={3}
+                    value={waMessage}
+                    onChange={(e) => setWaMessage(e.target.value)}
+                    placeholder="Hi! I saw your menu and would like to order..."
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
               </div>
             )}
 

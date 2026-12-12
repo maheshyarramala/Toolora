@@ -540,3 +540,200 @@ export function calcSimpleInterest(params: {
     formula: `SI = (${fromMinorUnits(principalMinor).toFixed(2)} × ${rate}% × ${roundDecimal(yearsEquivalent, 4)} yrs) ÷ 100`,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Phase 18: Loan Prepayment Simulator & Yearly Schedule Aggregation
+// ---------------------------------------------------------------------------
+export interface LoanPrepaymentResult {
+  baselineMonths: number;
+  newMonths: number;
+  monthsSaved: number;
+  baselineInterestMinor: number;
+  newInterestMinor: number;
+  interestSavedMinor: number;
+  newTotalPaymentMinor: number;
+  schedule: AmortizationRow[];
+}
+
+export function simulateLoanPrepayment(params: {
+  principal: number;
+  annualRatePercent: number;
+  tenureMonths: number;
+  extraMonthlyPayment: number;
+  lumpSumAmount: number;
+  lumpSumMonth: number;
+}): LoanPrepaymentResult {
+  const baseline = calcLoanEmi({
+    principal: params.principal,
+    annualRatePercent: params.annualRatePercent,
+    tenureMonths: params.tenureMonths,
+  });
+  if (!baseline.valid) {
+    return {
+      baselineMonths: 0,
+      newMonths: 0,
+      monthsSaved: 0,
+      baselineInterestMinor: 0,
+      newInterestMinor: 0,
+      interestSavedMinor: 0,
+      newTotalPaymentMinor: 0,
+      schedule: [],
+    };
+  }
+
+  const extraMonthlyMinor = Math.max(0, toMinorUnits(params.extraMonthlyPayment));
+  const lumpSumMinor = Math.max(0, toMinorUnits(params.lumpSumAmount));
+  const lumpSumMonth = Math.max(1, Math.round(params.lumpSumMonth || 1));
+  const monthlyRate = Math.max(0, params.annualRatePercent) / 12 / 100;
+
+  let balanceMinor = baseline.principalMinor;
+  let newInterestMinor = 0;
+  let newTotalPaymentMinor = 0;
+  const schedule: AmortizationRow[] = [];
+
+  for (let m = 1; m <= baseline.months && balanceMinor > 0; m += 1) {
+    const interestMinor = monthlyRate === 0 ? 0 : Math.round(balanceMinor * monthlyRate);
+    const lump = m === lumpSumMonth ? lumpSumMinor : 0;
+    const plannedTotal = baseline.monthlyEmiMinor + extraMonthlyMinor + lump;
+    let principalPart = Math.max(0, plannedTotal - interestMinor);
+    let paymentMinor = plannedTotal;
+
+    if (m === baseline.months || principalPart >= balanceMinor) {
+      principalPart = balanceMinor;
+      paymentMinor = principalPart + interestMinor;
+    }
+
+    balanceMinor = Math.max(0, balanceMinor - principalPart);
+    newInterestMinor += interestMinor;
+    newTotalPaymentMinor += paymentMinor;
+    schedule.push({
+      month: m,
+      emiMinor: paymentMinor,
+      principalMinor: principalPart,
+      interestMinor,
+      closingBalanceMinor: balanceMinor,
+    });
+  }
+
+  return {
+    baselineMonths: baseline.months,
+    newMonths: schedule.length,
+    monthsSaved: Math.max(0, baseline.months - schedule.length),
+    baselineInterestMinor: baseline.totalInterestMinor,
+    newInterestMinor,
+    interestSavedMinor: Math.max(0, baseline.totalInterestMinor - newInterestMinor),
+    newTotalPaymentMinor,
+    schedule,
+  };
+}
+
+export interface YearlyAmortizationRow {
+  year: number;
+  totalPaymentMinor: number;
+  principalMinor: number;
+  interestMinor: number;
+  closingBalanceMinor: number;
+}
+
+export function aggregateAmortizationByYear(schedule: AmortizationRow[]): YearlyAmortizationRow[] {
+  const byYear = new Map<number, YearlyAmortizationRow>();
+  for (const row of schedule) {
+    const year = Math.ceil(row.month / 12);
+    const prev = byYear.get(year) ?? {
+      year,
+      totalPaymentMinor: 0,
+      principalMinor: 0,
+      interestMinor: 0,
+      closingBalanceMinor: row.closingBalanceMinor,
+    };
+    prev.totalPaymentMinor += row.emiMinor;
+    prev.principalMinor += row.principalMinor;
+    prev.interestMinor += row.interestMinor;
+    prev.closingBalanceMinor = row.closingBalanceMinor;
+    byYear.set(year, prev);
+  }
+  return Array.from(byYear.values());
+}
+
+export function calcInflationAdjustedMinor(
+  nominalMinor: number,
+  annualInflationPercent: number,
+  years: number,
+): number {
+  const inf = Math.max(0, Number.isFinite(annualInflationPercent) ? annualInflationPercent : 0) / 100;
+  const yrs = Math.max(0, Number.isFinite(years) ? years : 0);
+  if (inf === 0 || yrs === 0) return nominalMinor;
+  return Math.round(nominalMinor / Math.pow(1 + inf, yrs));
+}
+
+export interface MultiItemGstInput {
+  id: string;
+  label: string;
+  amount: number;
+  ratePercent: number;
+}
+
+export interface MultiItemGstSummary {
+  items: (MultiItemGstInput & GstCalculationResult)[];
+  totalBaseMinor: number;
+  totalGstMinor: number;
+  totalCgstMinor: number;
+  totalSgstMinor: number;
+  totalIgstMinor: number;
+  grandTotalMinor: number;
+  slabSummary: { ratePercent: number; baseMinor: number; gstMinor: number; totalMinor: number }[];
+}
+
+export function calcMultiItemGstBreakdown(
+  items: MultiItemGstInput[],
+  mode: GstCalculationMode,
+  supplyType: GstSupplyType,
+): MultiItemGstSummary {
+  const computedItems = items.map((item) => ({
+    ...item,
+    ...calcIndianGst({
+      amount: item.amount,
+      ratePercent: item.ratePercent,
+      mode,
+      supplyType,
+    }),
+  }));
+
+  const slabMap = new Map<number, { baseMinor: number; gstMinor: number; totalMinor: number }>();
+  let totalBaseMinor = 0;
+  let totalGstMinor = 0;
+  let totalCgstMinor = 0;
+  let totalSgstMinor = 0;
+  let totalIgstMinor = 0;
+  let grandTotalMinor = 0;
+
+  for (const row of computedItems) {
+    totalBaseMinor += row.baseAmountMinor;
+    totalGstMinor += row.gstAmountMinor;
+    totalCgstMinor += row.cgstMinor;
+    totalSgstMinor += row.sgstMinor;
+    totalIgstMinor += row.igstMinor;
+    grandTotalMinor += row.totalAmountMinor;
+
+    const prev = slabMap.get(row.ratePercent) ?? { baseMinor: 0, gstMinor: 0, totalMinor: 0 };
+    slabMap.set(row.ratePercent, {
+      baseMinor: prev.baseMinor + row.baseAmountMinor,
+      gstMinor: prev.gstMinor + row.gstAmountMinor,
+      totalMinor: prev.totalMinor + row.totalAmountMinor,
+    });
+  }
+
+  return {
+    items: computedItems,
+    totalBaseMinor,
+    totalGstMinor,
+    totalCgstMinor,
+    totalSgstMinor,
+    totalIgstMinor,
+    grandTotalMinor,
+    slabSummary: Array.from(slabMap.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([ratePercent, vals]) => ({ ratePercent, ...vals })),
+  };
+}
+

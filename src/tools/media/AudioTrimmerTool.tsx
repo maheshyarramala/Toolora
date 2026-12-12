@@ -51,6 +51,9 @@ export default function AudioTrimmerTool({ tool }: ToolWorkspaceProps) {
   const [startSec, setStartSec] = useState(0);
   const [endSec, setEndSec] = useState(0);
   const [selectedFormatId, setSelectedFormatId] = useState<string>(formats[0]?.id ?? 'wav-pcm16');
+  const [gainPercent, setGainPercent] = useState(100);
+  const [fadeInSec, setFadeInSec] = useState(0);
+  const [fadeOutSec, setFadeOutSec] = useState(0);
 
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [playheadSec, setPlayheadSec] = useState<number | null>(null);
@@ -190,6 +193,9 @@ export default function AudioTrimmerTool({ tool }: ToolWorkspaceProps) {
         startSec,
         endSec,
         format: selectedFormat,
+        gainPercent,
+        fadeInSec,
+        fadeOutSec,
         signal: controller.signal,
         onProgress: (percent, message) => setProgress({ percent, message }),
       });
@@ -290,48 +296,95 @@ export default function AudioTrimmerTool({ tool }: ToolWorkspaceProps) {
                 isPreviewing={isPreviewing}
                 onTogglePreview={handleTogglePreview}
                 extraControls={
-                  <div className="flex flex-wrap items-end justify-between gap-4 border-t border-slate-100 pt-4 dark:border-slate-800">
-                    <div className="min-w-[220px] flex-1">
-                      <label
-                        htmlFor="trim-audio-format"
-                        className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                      >
-                        Output Format
+                  <div className="space-y-4 border-t border-slate-100 pt-4 dark:border-slate-800">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        Volume Gain ({gainPercent}%)
+                        <input
+                          aria-label="Trim volume gain"
+                          type="range"
+                          min={0}
+                          max={200}
+                          step={5}
+                          value={gainPercent}
+                          onChange={(e) => setGainPercent(Number(e.target.value))}
+                          disabled={busy}
+                          className="mt-1.5 w-full accent-indigo-600"
+                        />
                       </label>
-                      <select
-                        id="trim-audio-format"
-                        value={selectedFormat?.id ?? 'wav-pcm16'}
-                        onChange={(e) => setSelectedFormatId(e.target.value)}
-                        disabled={busy}
-                        className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                      >
-                        {formats.map((fmt) => (
-                          <option key={fmt.id} value={fmt.id}>
-                            {fmt.label}
-                          </option>
-                        ))}
-                      </select>
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        Fade-In (sec)
+                        <input
+                          aria-label="Trim fade-in seconds"
+                          type="number"
+                          min={0}
+                          max={15}
+                          step={0.25}
+                          value={fadeInSec}
+                          onChange={(e) => setFadeInSec(Math.max(0, Number(e.target.value) || 0))}
+                          disabled={busy}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+                        />
+                      </label>
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        Fade-Out (sec)
+                        <input
+                          aria-label="Trim fade-out seconds"
+                          type="number"
+                          min={0}
+                          max={15}
+                          step={0.25}
+                          value={fadeOutSec}
+                          onChange={(e) => setFadeOutSec(Math.max(0, Number(e.target.value) || 0))}
+                          disabled={busy}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+                        />
+                      </label>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={!rangeValidation.valid || busy}
-                        onClick={() => void handleExport()}
-                        className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-indigo-700 px-5 text-xs font-semibold text-white hover:bg-indigo-800 disabled:opacity-50 dark:bg-indigo-600 dark:hover:bg-indigo-500"
-                      >
-                        <Scissors className="h-4 w-4" aria-hidden="true" />
-                        {busy ? 'Exporting Clip...' : 'Export Trimmed Audio'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={resetAll}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
-                      >
-                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                        Reset
-                      </button>
+                    <div className="flex flex-wrap items-end justify-between gap-4">
+                      <div className="min-w-[220px] flex-1">
+                        <label
+                          htmlFor="trim-audio-format"
+                          className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                        >
+                          Output Format
+                        </label>
+                        <select
+                          id="trim-audio-format"
+                          value={selectedFormat?.id ?? 'wav-pcm16'}
+                          onChange={(e) => setSelectedFormatId(e.target.value)}
+                          disabled={busy}
+                          className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                        >
+                          {formats.map((fmt) => (
+                            <option key={fmt.id} value={fmt.id}>
+                              {fmt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={!rangeValidation.valid || busy}
+                          onClick={() => void handleExport()}
+                          className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-indigo-700 px-5 text-xs font-semibold text-white hover:bg-indigo-800 disabled:opacity-50 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+                        >
+                          <Scissors className="h-4 w-4" aria-hidden="true" />
+                          {busy ? 'Exporting Clip...' : 'Export Trimmed Audio'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={resetAll}
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                          Reset
+                        </button>
+                      </div>
                     </div>
                   </div>
                 }

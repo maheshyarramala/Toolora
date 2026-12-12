@@ -1,5 +1,5 @@
 import { Database } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   DevCodeEditor,
   DevCodeOutput,
@@ -7,6 +7,7 @@ import {
   DevSuccessBanner,
 } from '../../components/developer/DevCodePanel';
 import { ToolWorkspace } from '../../components/engine/ToolWorkspace';
+import { validateSqlStructure } from '../../services/developer/developerAdvancedService';
 import {
   formatSqlQuery,
   SAMPLE_SQL,
@@ -25,6 +26,7 @@ export default function SqlFormatterTool({ tool }: { tool: ToolDefinition }) {
   const [tabWidth, setTabWidth] = useState<SqlIndentOption>(2);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const sqlCheck = useMemo(() => (input.trim() ? validateSqlStructure(input) : null), [input]);
 
   const handleFormat = () => {
     setError(null);
@@ -119,6 +121,31 @@ export default function SqlFormatterTool({ tool }: { tool: ToolDefinition }) {
           {error && <DevErrorBanner title="SQL Formatting Error" message={error} />}
           {statusMessage && !error && (
             <DevSuccessBanner title="SQL formatted locally" detail={statusMessage} />
+          )}
+
+          {sqlCheck && (
+            <div
+              className={`rounded-xl border p-3 text-xs ${
+                !sqlCheck.valid
+                  ? 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200'
+                  : sqlCheck.diagnostics.length > 0
+                    ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200'
+                    : 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200'
+              }`}
+            >
+              <p className="font-semibold">
+                SQL Diagnostics: {sqlCheck.valid ? 'Structure valid' : 'Syntax errors detected'} · {sqlCheck.statementCount} statement(s)
+              </p>
+              {sqlCheck.diagnostics.length > 0 && (
+                <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
+                  {sqlCheck.diagnostics.map((d, i) => (
+                    <li key={i}>
+                      <strong className="uppercase">{d.level}:</strong> {d.message}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
 
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

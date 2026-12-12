@@ -23,14 +23,14 @@ describe('Toolora Tool Registry & Categories', () => {
     expect(routes.size).toBe(12);
   });
 
-  it('registers 113 tools with unique IDs, slugs, and sequential numbers', () => {
-    expect(TOTAL_TOOLS_COUNT).toBe(113);
-    expect(TOOLS_REGISTRY).toHaveLength(113);
+  it('registers 119 tools with unique IDs, slugs, and sequential numbers', () => {
+    expect(TOTAL_TOOLS_COUNT).toBe(119);
+    expect(TOOLS_REGISTRY).toHaveLength(119);
 
     const ids = new Set(TOOLS_REGISTRY.map((t) => t.id));
     const slugs = new Set(TOOLS_REGISTRY.map((t) => t.slug));
-    expect(ids.size).toBe(113);
-    expect(slugs.size).toBe(113);
+    expect(ids.size).toBe(119);
+    expect(slugs.size).toBe(119);
 
     TOOLS_REGISTRY.forEach((tool, idx) => {
       expect(tool.number).toBe(idx + 1);
@@ -43,10 +43,10 @@ describe('Toolora Tool Registry & Categories', () => {
 
   it('matches the planned per-category tool counts', () => {
     const expectedCounts: Record<string, number> = {
-      pdf: 14,
-      image: 13,
+      pdf: 16,
+      image: 15,
       developer: 16,
-      data: 9,
+      data: 11,
       business: 8,
       calculators: 10,
       text: 10,
@@ -62,19 +62,19 @@ describe('Toolora Tool Registry & Categories', () => {
     }
   });
 
-  it('honestly reports tool statuses (113 available across all 12 suites; 0 coming-soon)', () => {
+  it('honestly reports tool statuses (119 available across all 12 suites; 0 coming-soon)', () => {
     const counts = getToolStatusCounts();
-    expect(counts.available).toBe(113);
+    expect(counts.available).toBe(119);
     expect(counts['coming-soon']).toBe(0);
 
     const availableTools = TOOLS_REGISTRY.filter((tool) => tool.status === 'available');
-    expect(availableTools).toHaveLength(113);
+    expect(availableTools).toHaveLength(119);
     expect(availableTools.every((tool) => Boolean(tool.component))).toBe(true);
 
-    expect(availableTools.filter((tool) => tool.category === 'pdf')).toHaveLength(14);
-    expect(availableTools.filter((tool) => tool.category === 'image')).toHaveLength(13);
+    expect(availableTools.filter((tool) => tool.category === 'pdf')).toHaveLength(16);
+    expect(availableTools.filter((tool) => tool.category === 'image')).toHaveLength(15);
     expect(availableTools.filter((tool) => tool.category === 'developer')).toHaveLength(16);
-    expect(availableTools.filter((tool) => tool.category === 'data')).toHaveLength(9);
+    expect(availableTools.filter((tool) => tool.category === 'data')).toHaveLength(11);
     expect(availableTools.filter((tool) => tool.category === 'business')).toHaveLength(8);
     expect(availableTools.filter((tool) => tool.category === 'calculators')).toHaveLength(10);
     expect(availableTools.filter((tool) => tool.category === 'text')).toHaveLength(10);
@@ -101,6 +101,12 @@ describe('Toolora Tool Registry & Categories', () => {
     expect(getToolBySlug('media-studio')?.component).toBeDefined();
     expect(getToolBySlug('document-studio')?.component).toBeDefined();
     expect(getToolBySlug('website-seo-studio')?.component).toBeDefined();
+    expect(getToolBySlug('meme-maker')?.component).toBeDefined();
+    expect(getToolBySlug('excel-to-word')?.component).toBeDefined();
+    expect(getToolBySlug('excel-csv-to-json-html')?.component).toBeDefined();
+    expect(getToolBySlug('word-images-to-pdf')?.component).toBeDefined();
+    expect(getToolBySlug('pdf-to-word-text')?.component).toBeDefined();
+    expect(getToolBySlug('passport-photo-maker')?.component).toBeDefined();
   });
 
   it('searches accurately by name, keyword, category, and description', () => {

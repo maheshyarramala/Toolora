@@ -5,19 +5,13 @@ import { Breadcrumbs } from '../components/ui/Breadcrumbs';
 import { TOTAL_CATEGORIES_COUNT, TOTAL_TOOLS_COUNT } from '../registry/toolRegistry';
 
 const ROADMAP_PHASES = [
-  { phase: 'Phase 1', title: 'Platform Foundation', status: 'Completed', detail: 'Branding, design system, light/dark themes, search, routing, SEO, and the initial tool registry.' },
-  { phase: 'Phase 2', title: 'Reusable Tool Engine', status: 'Completed', detail: 'Shared file uploader, drag-and-drop, binary signature validation, processing lifecycle, ZIP downloads, Blob URL cleanup, and Web Worker pipeline.' },
-  { phase: 'Phase 3', title: 'PDF Tools Suite', status: 'Completed', detail: '12 browser-local PDF utilities powered by pdf-lib, PDF.js, and JSZip.' },
-  { phase: 'Phase 4', title: 'Image Tools Suite', status: 'Completed', detail: '12 local canvas & WebAssembly image utilities including compression, resizing, cropping, conversion, filters, color extraction, local background removal, EXIF metadata, and Base64.' },
-  { phase: 'Phase 5', title: 'Developer Tools Suite', status: 'Completed', detail: '15 browser-local developer utilities for JSON, XML, HTML, CSS, JavaScript, SQL, Regex (Worker-protected), UUID v4, SHA-2 hashes, URLs, JWT inspection, Unix timestamps, YAML, sanitized Markdown, and side-by-side/unified Diff.' },
-  { phase: 'Phase 6', title: 'Data & Spreadsheet Suite', status: 'Completed', detail: '8 browser-local CSV and Excel utilities powered by PapaParse, lazy-loaded SheetJS, and JSZip with formula-injection export protection.' },
-  { phase: 'Phase 7', title: 'Business, Calculators & Text', status: 'Completed', detail: '28 browser-local utilities: 8 Business document & PDF generators, 10 decimal-safe Financial & Date calculators, and 10 Unicode-safe Text tools.' },
-  { phase: 'Phase 8', title: 'Design, QR & Productivity', status: 'Completed', detail: '21 browser-local utilities: 8 Design & CSS generators with WCAG contrast verification, 5 QR & Barcode tools (with opt-in local camera scanning), and 8 Productivity tools.' },
-  { phase: 'Phase 9', title: 'Media & Security Suites', status: 'Completed', detail: 'Final 10 utilities: 5 browser-local Media tools (Web Audio, Canvas, MediaRecorder, GIF89a Worker) and 5 Web Crypto & binary inspection Security tools — completing all 106 unique tools.' },
-  { phase: 'Phase 10', title: 'Advanced PDF Studio', status: 'Completed', detail: 'Browser-local OCR, PDF preview, annotations, forms, comparison, cropping, and metadata editing.' },
-  { phase: 'Phase 11', title: 'Photo Editor Studio', status: 'Completed', detail: 'Layered browser-local photo editing with image, text, drawing, filter, project, and export workflows.' },
-  { phase: 'Phase 12', title: 'Media Studio', status: 'In Progress', detail: 'On-demand audio/video processing with browser codecs, worker-based conversion, trimming, merging, extraction, GIF, frame, and metadata workflows; cross-browser codec verification remains.' },
-  { phase: 'Phase 13', title: 'Final QA & Deployment', status: 'Next', detail: 'End-to-end verification, security audit, Core Web Vitals tuning, and Cloudflare Pages launch.' },
+  { phase: 'Phase 1–2', title: 'Platform Foundation & Tool Engine', status: 'Completed', detail: 'Branding, design system, light/dark themes, search, routing, SEO, binary file validation, ZIP downloads, Blob URL cleanup, and Web Worker pipeline.' },
+  { phase: 'Phase 3–4', title: 'PDF & Image Suites', status: 'Completed', detail: 'Browser-local PDF manipulation (pdf-lib, PDF.js, JSZip) and canvas/WASM image processing including compression, resizing, cropping, conversion, filters, EXIF, and local background removal.' },
+  { phase: 'Phase 5–6', title: 'Developer & Data Suites', status: 'Completed', detail: '15 developer utilities (JSON, XML, HTML, CSS, JS, SQL, Worker-safe Regex, JWT, YAML, Markdown, Diff) and CSV/Excel spreadsheet tools with formula-injection protection.' },
+  { phase: 'Phase 7–9', title: 'Business, Calculators, Text, Design, QR, Media & Security', status: 'Completed', detail: 'Commercial document & PDF generators, decimal-safe financial calculators, Unicode text tools, WCAG design generators, QR/Barcode tools, Web Audio/Canvas media utilities, and Web Crypto security tools.' },
+  { phase: 'Phase 10–12', title: 'Advanced PDF, Photo Editor & Media Studios', status: 'Completed', detail: 'Browser-local OCR, PDF annotations/redaction/comparison, layered Photo Editor Studio, and worker-based Media Studio for audio/video conversion, trimming, merging, and GIF export.' },
+  { phase: 'Phase 13–17', title: 'Document, Data & SEO Studios', status: 'Completed', detail: 'Document Studio with Markdown, DOCX & PDF export, Advanced Data Studio (profiling, pivots, SQLite, JSON/XML trees), Website SEO Studio, and PDF Redaction Studio.' },
+  { phase: 'Phase 18', title: 'Pro Photo Editor, Meme Maker & Office Converters', status: 'Completed', detail: 'Upgraded Photo Editor with masks & batch processing, Telugu + English Photo & Video Meme Maker, plus Excel-to-Word, Excel/CSV-to-JSON/HTML, Word/Images-to-PDF, and PDF-to-Word/Text converters.' },
 ];
 
 export function AboutPage() {

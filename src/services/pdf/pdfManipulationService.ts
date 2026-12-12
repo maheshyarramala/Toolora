@@ -195,7 +195,17 @@ export async function splitPdf(
   return results;
 }
 
-export type CompressionProfile = 'standard' | 'strip-metadata';
+export type CompressionProfile =
+  | 'standard'
+  | 'strip-metadata'
+  | 'balanced-raster'
+  | 'extreme-raster'
+  | 'target-kb';
+
+export interface PdfCompressionOptions {
+  /** Target output size in KB when profile === 'target-kb'. */
+  targetSizeKb?: number;
+}
 
 export interface PdfCompressionResult {
   bytes: Uint8Array;
@@ -206,18 +216,17 @@ export interface PdfCompressionResult {
   reduced: boolean;
   pageCount: number;
   explanation: string;
+  rasterized?: boolean;
+  targetSizeKb?: number;
+  targetMet?: boolean;
 }
 
-/**
- * Tool 3: Realistic, lossless structural PDF optimization in the browser.
- * Never silently rasterizes vector text into blurry bitmaps and honestly reports actual size change.
- */
-export async function compressPdf(
+async function rebuildLosslessPdf(
   sourceBytes: Uint8Array,
-  profile: CompressionProfile,
+  stripMetadata: boolean,
   onProgress?: (progress: ProcessingProgress) => void,
   signal?: AbortSignal,
-): Promise<PdfCompressionResult> {
+): Promise<{ bytes: Uint8Array; pageCount: number }> {
   throwIfAborted(signal);
   onProgress?.({ percent: 20, message: 'Inspecting PDF structure...' });
   const srcDoc = await loadEditablePdf(sourceBytes);
@@ -229,14 +238,13 @@ export async function compressPdf(
     message: 'Rebuilding clean document structure and removing unreferenced objects...',
   });
 
-  // Rebuilding via PDFDocument.create() + copyPages() drops incremental edit history and orphaned objects
   const rebuilt = await PDFDocument.create();
   const copiedPages = await rebuilt.copyPages(srcDoc, srcDoc.getPageIndices());
   for (const page of copiedPages) {
     rebuilt.addPage(page);
   }
 
-  if (profile === 'standard') {
+  if (!stripMetadata) {
     const title = srcDoc.getTitle();
     const author = srcDoc.getAuthor();
     const subject = srcDoc.getSubject();
@@ -244,7 +252,6 @@ export async function compressPdf(
     if (author) rebuilt.setAuthor(author);
     if (subject) rebuilt.setSubject(subject);
   } else {
-    // Strip optional metadata fields to trim overhead further
     rebuilt.setTitle('');
     rebuilt.setAuthor('');
     rebuilt.setSubject('');
@@ -261,7 +268,174 @@ export async function compressPdf(
     objectsPerTick: 100,
   });
 
+  return { bytes: outputBytes, pageCount };
+}
+
+async function rebuildRasterizedPdf(
+  sourceBytes: Uint8Array,
+  dpi: number,
+  jpegQuality: number,
+  onProgress?: (progress: ProcessingProgress) => void,
+  signal?: AbortSignal,
+  progressRange: [number, number] = [10, 95],
+): Promise<{ bytes: Uint8Array; pageCount: number }> {
+  const {
+    destroyPdfJsDocument,
+    loadPdfJsDocument,
+    renderPdfPageToBlob,
+    yieldToMainThread,
+  } = await import('./pdfJsService');
+
+  const pdfJsDoc = await loadPdfJsDocument(sourceBytes);
+  try {
+    const pageCount = pdfJsDoc.numPages;
+    const outDoc = await PDFDocument.create();
+    const scale = Math.max(0.75, Math.min(2.5, dpi / 72));
+    const [pStart, pEnd] = progressRange;
+
+    for (let pageNum = 1; pageNum <= pageCount; pageNum += 1) {
+      throwIfAborted(signal);
+      const pct = Math.round(pStart + ((pageNum - 1) / Math.max(1, pageCount)) * (pEnd - pStart));
+      onProgress?.({
+        percent: pct,
+        message: `Recompressing page ${pageNum} of ${pageCount} (${dpi} DPI, ${Math.round(jpegQuality * 100)}% JPEG)...`,
+      });
+
+      const pdfPage = await pdfJsDoc.getPage(pageNum);
+      const baseViewport = pdfPage.getViewport({ scale: 1 });
+      const { blob } = await renderPdfPageToBlob(pdfJsDoc, pageNum, {
+        scale,
+        format: 'image/jpeg',
+        quality: jpegQuality,
+      });
+      const jpgBytes = new Uint8Array(await blob.arrayBuffer());
+      const embeddedJpg = await outDoc.embedJpg(jpgBytes);
+      const newPage = outDoc.addPage([baseViewport.width, baseViewport.height]);
+      newPage.drawImage(embeddedJpg, {
+        x: 0,
+        y: 0,
+        width: baseViewport.width,
+        height: baseViewport.height,
+      });
+      await yieldToMainThread();
+    }
+
+    throwIfAborted(signal);
+    const bytes = await outDoc.save({
+      useObjectStreams: true,
+      addDefaultPage: false,
+      objectsPerTick: 100,
+    });
+    return { bytes, pageCount };
+  } finally {
+    await destroyPdfJsDocument(pdfJsDoc);
+  }
+}
+
+/**
+ * Tool 3: Browser-local PDF optimization supporting lossless structural rebuilds,
+ * opt-in DPI/JPEG image recompression for scanned PDFs, and Target-KB size budgets.
+ */
+export async function compressPdf(
+  sourceBytes: Uint8Array,
+  profile: CompressionProfile,
+  onProgress?: (progress: ProcessingProgress) => void,
+  signal?: AbortSignal,
+  options?: PdfCompressionOptions,
+): Promise<PdfCompressionResult> {
   const originalSize = sourceBytes.byteLength;
+  let outputBytes: Uint8Array;
+  let pageCount: number;
+  let rasterized = false;
+  let targetSizeKb: number | undefined;
+  let targetMet: boolean | undefined;
+  let chosenDpi = 0;
+  let chosenQuality = 0;
+
+  if (profile === 'standard' || profile === 'strip-metadata') {
+    const lossless = await rebuildLosslessPdf(
+      sourceBytes,
+      profile === 'strip-metadata',
+      onProgress,
+      signal,
+    );
+    outputBytes = lossless.bytes;
+    pageCount = lossless.pageCount;
+  } else if (profile === 'balanced-raster' || profile === 'extreme-raster') {
+    chosenDpi = profile === 'balanced-raster' ? 125 : 88;
+    chosenQuality = profile === 'balanced-raster' ? 0.72 : 0.48;
+    const raster = await rebuildRasterizedPdf(
+      sourceBytes,
+      chosenDpi,
+      chosenQuality,
+      onProgress,
+      signal,
+    );
+    outputBytes = raster.bytes;
+    pageCount = raster.pageCount;
+    rasterized = true;
+  } else {
+    // target-kb mode: try lossless first so crisp vector PDFs stay vector if already under budget
+    targetSizeKb = Math.max(50, Math.min(50000, Math.round(options?.targetSizeKb ?? 500)));
+    const targetBytes = targetSizeKb * 1024;
+
+    const lossless = await rebuildLosslessPdf(sourceBytes, true, onProgress, signal);
+    outputBytes = lossless.bytes;
+    pageCount = lossless.pageCount;
+
+    if (lossless.bytes.byteLength <= targetBytes) {
+      targetMet = true;
+      rasterized = false;
+    } else {
+      const tiers = [
+        { dpi: 130, quality: 0.72 },
+        { dpi: 108, quality: 0.56 },
+        { dpi: 88, quality: 0.44 },
+        { dpi: 72, quality: 0.34 },
+      ];
+      let smallest = { bytes: lossless.bytes, dpi: 0, quality: 0, rasterized: false };
+
+      for (let i = 0; i < tiers.length; i += 1) {
+        throwIfAborted(signal);
+        const tier = tiers[i];
+        const pStart = 20 + Math.round((i / tiers.length) * 75);
+        const pEnd = 20 + Math.round(((i + 1) / tiers.length) * 75);
+        const attempt = await rebuildRasterizedPdf(
+          sourceBytes,
+          tier.dpi,
+          tier.quality,
+          onProgress,
+          signal,
+          [pStart, pEnd],
+        );
+        if (attempt.bytes.byteLength < smallest.bytes.byteLength) {
+          smallest = {
+            bytes: attempt.bytes,
+            dpi: tier.dpi,
+            quality: tier.quality,
+            rasterized: true,
+          };
+        }
+        if (attempt.bytes.byteLength <= targetBytes) {
+          outputBytes = attempt.bytes;
+          chosenDpi = tier.dpi;
+          chosenQuality = tier.quality;
+          rasterized = true;
+          targetMet = true;
+          break;
+        }
+      }
+
+      if (!targetMet) {
+        outputBytes = smallest.bytes;
+        chosenDpi = smallest.dpi;
+        chosenQuality = smallest.quality;
+        rasterized = smallest.rasterized;
+        targetMet = outputBytes.byteLength <= targetBytes;
+      }
+    }
+  }
+
   const outputSize = outputBytes.byteLength;
   const savedBytes = originalSize - outputSize;
   const percentReduction =
@@ -269,13 +443,25 @@ export async function compressPdf(
   const reduced = outputSize < originalSize;
 
   let explanation: string;
-  if (reduced && percentReduction >= 2) {
+  if (profile === 'target-kb' && targetSizeKb) {
+    if (targetMet && !rasterized) {
+      explanation = `Met your ≤ ${targetSizeKb} KB target losslessly without rasterizing text or vector artwork.`;
+    } else if (targetMet && rasterized) {
+      explanation = `Met your ≤ ${targetSizeKb} KB target by recompressing pages at ${chosenDpi} DPI (${Math.round(chosenQuality * 100)}% JPEG), reducing size by ${Math.max(0, percentReduction)}%.`;
+    } else {
+      explanation = `Reached the smallest practical browser size (${Math.ceil(outputSize / 1024)} KB) at ${chosenDpi || 72} DPI. Multi-page PDFs may need a slightly higher target KB or splitting into smaller parts.`;
+    }
+  } else if (rasterized) {
+    explanation = reduced
+      ? `Recompressed ${pageCount} page${pageCount === 1 ? '' : 's'} at ${chosenDpi} DPI (${Math.round(chosenQuality * 100)}% JPEG), cutting file size by ${percentReduction}%. Note: pages are stored as compressed JPEG images.`
+      : `Recompressed pages at ${chosenDpi} DPI, but the source PDF was already lighter as pure vector text. Try Standard Lossless mode instead.`;
+  } else if (reduced && percentReduction >= 2) {
     explanation = `Reduced file size by ${percentReduction}% losslessly by removing unused PDF objects and repacking object streams without degrading text or image quality.`;
   } else if (reduced) {
-    explanation = `Achieved a modest ${percentReduction}% lossless reduction. Most of this PDF's size comes from already-compressed fonts or embedded images.`;
+    explanation = `Achieved a modest ${percentReduction}% lossless reduction. For image-heavy or scanned PDFs, try Balanced or Maximum Image Compression.`;
   } else {
     explanation =
-      'This PDF is already tightly compressed or contains pre-compressed embedded images. Browser-side lossless optimization cannot shrink it further without destructive image downsampling.';
+      'This PDF is already tightly compressed losslessly. For scanned or photo-heavy PDFs, switch to Balanced Image Compression or Target Size (KB) mode.';
   }
 
   onProgress?.({ percent: 100, message: 'Optimization analysis complete.' });
@@ -289,6 +475,9 @@ export async function compressPdf(
     reduced,
     pageCount,
     explanation,
+    rasterized,
+    targetSizeKb,
+    targetMet,
   };
 }
 

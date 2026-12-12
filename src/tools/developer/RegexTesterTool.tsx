@@ -2,6 +2,7 @@ import { Play, ShieldAlert, Square, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DevErrorBanner, DevSuccessBanner } from '../../components/developer/DevCodePanel';
 import { ToolWorkspace } from '../../components/engine/ToolWorkspace';
+import { explainRegexPattern } from '../../services/developer/developerAdvancedService';
 import {
   REGEX_EXAMPLE_PRESETS,
   testRegexSafely,
@@ -108,6 +109,10 @@ export default function RegexTesterTool({ tool }: { tool: ToolDefinition }) {
   const segments = useMemo(
     () => buildHighlightSegments(testString, result?.ok ? result.matches : []),
     [testString, result],
+  );
+  const explanation = useMemo(
+    () => (pattern ? explainRegexPattern(pattern, flagString) : null),
+    [pattern, flagString],
   );
 
   return (
@@ -340,6 +345,31 @@ export default function RegexTesterTool({ tool }: { tool: ToolDefinition }) {
                   </tbody>
                 </table>
               </div>
+            </div>
+          )}
+          {explanation && explanation.tokens.length > 0 && (
+            <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/70">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                Pattern Explainer ({explanation.tokens.length} tokens)
+              </h3>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {explanation.tokens.slice(0, 36).map((item, idx) => (
+                  <div
+                    key={`${item.token}-${idx}`}
+                    className="flex items-start gap-2 rounded-lg border border-slate-100 bg-slate-50/70 p-2 text-xs dark:border-slate-800 dark:bg-slate-950/60"
+                  >
+                    <code className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 font-mono font-semibold text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">
+                      {item.token}
+                    </code>
+                    <span className="text-slate-700 dark:text-slate-300">{item.description}</span>
+                  </div>
+                ))}
+              </div>
+              {explanation.flagDescriptions.length > 0 && (
+                <div className="mt-3 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                  {explanation.flagDescriptions.join(' · ')}
+                </div>
+              )}
             </div>
           )}
         </div>

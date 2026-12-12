@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseXmlTree, serializeXmlTree } from './DataTreeEditors';
+import { parseXmlTree, serializeXmlTree } from './dataTreeHelpers';
 
 describe('XML tree editor serialization', () => {
   it('parses attributes, text, and nested elements', () => {

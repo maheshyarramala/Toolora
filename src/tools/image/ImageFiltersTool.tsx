@@ -321,7 +321,7 @@ export default function ImageFiltersTool({ tool }: { tool: ToolDefinition }) {
 
       <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
         {SLIDERS.map((slider) => {
-          const val = filters[slider.key];
+          const val = Number(filters[slider.key] ?? 0);
           return (
             <div key={slider.key}>
               <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300">

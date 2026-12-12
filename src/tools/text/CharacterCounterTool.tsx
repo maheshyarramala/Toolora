@@ -4,6 +4,7 @@ import { TextActionToolbar } from '../../components/text/TextToolShared';
 import {
   analyzeCharacters,
   CHARACTER_LIMIT_PRESETS,
+  inspectUnicodeCharacters,
 } from '../../services/text/textProcessingService';
 import type { ToolDefinition } from '../../types/tool';
 
@@ -13,9 +14,14 @@ const SAMPLE_CHAR_TEXT =
 export default function CharacterCounterTool({ tool }: { tool: ToolDefinition }) {
   const [text, setText] = useState(SAMPLE_CHAR_TEXT);
   const [limitInput, setLimitInput] = useState('280');
+  const [showInspector, setShowInspector] = useState(true);
 
   const parsedLimit = limitInput.trim() === '' ? null : Number(limitInput);
   const stats = useMemo(() => analyzeCharacters(text, parsedLimit), [text, parsedLimit]);
+  const unicodeInspection = useMemo(
+    () => (showInspector ? inspectUnicodeCharacters(text, 120) : { rows: [], totalGraphemes: 0, truncated: false }),
+    [text, showInspector],
+  );
 
   return (
     <ToolWorkspace tool={tool} hideResetButton>
@@ -125,6 +131,61 @@ export default function CharacterCounterTool({ tool }: { tool: ToolDefinition })
           placeholder="Type or paste text to inspect exact Unicode grapheme and UTF-8 byte counts..."
           className="w-full rounded-xl border border-slate-200 bg-white p-4 text-sm leading-relaxed text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
         />
+
+        {/* Unicode Codepoint Inspector */}
+        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/70">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+                Unicode Codepoint &amp; UTF-8 Inspector
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Inspect grapheme clusters, scalar code points, and exact UTF-8 byte sequences.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowInspector((prev) => !prev)}
+              className="min-h-[30px] rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              {showInspector ? 'Hide Inspector' : 'Show Inspector'}
+            </button>
+          </div>
+
+          {showInspector && unicodeInspection.rows.length > 0 && (
+            <div className="mt-3 max-h-60 overflow-auto">
+              <table className="w-full border-collapse text-left font-mono text-xs">
+                <thead className="sticky top-0 bg-slate-50 text-[10px] uppercase text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                  <tr className="border-b border-slate-200 dark:border-slate-800">
+                    <th className="py-1.5 pr-2">#</th>
+                    <th className="py-1.5 px-2">Grapheme</th>
+                    <th className="py-1.5 px-2">Codepoint(s)</th>
+                    <th className="py-1.5 px-2">UTF-8 Hex</th>
+                    <th className="py-1.5 pl-2 text-right">UTF-16 Units</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                  {unicodeInspection.rows.map((row) => (
+                    <tr key={row.index}>
+                      <td className="py-1 pr-2 text-slate-400">{row.index}</td>
+                      <td className="py-1 px-2 font-sans text-sm">
+                        {row.grapheme === ' ' ? '␣' : row.grapheme === '\n' ? '↵' : row.grapheme === '\t' ? '⇥' : row.grapheme}
+                      </td>
+                      <td className="py-1 px-2 text-indigo-700 dark:text-indigo-300">{row.codePoints}</td>
+                      <td className="py-1 px-2 text-slate-600 dark:text-slate-300">{row.utf8Hex}</td>
+                      <td className="py-1 pl-2 text-right">{row.utf16Units}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {unicodeInspection.truncated && (
+                <p className="mt-2 text-[11px] text-slate-500">
+                  Showing first {unicodeInspection.rows.length} of {unicodeInspection.totalGraphemes.toLocaleString()} graphemes.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </ToolWorkspace>
   );

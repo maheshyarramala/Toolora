@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react';
 import { ToolWorkspace } from '../../components/engine/ToolWorkspace';
 import { TextActionToolbar } from '../../components/text/TextToolShared';
-import { analyzeWords } from '../../services/text/textProcessingService';
+import {
+  analyzeReadabilityAndKeywords,
+  analyzeWords,
+} from '../../services/text/textProcessingService';
 import type { ToolDefinition } from '../../types/tool';
 
 const SAMPLE_TEXT = `Toolora processes your writing directly in your browser without sending text to external servers.
@@ -11,6 +14,7 @@ Good technical writing favors clarity, short sentences, and active verbs. Keep p
 export default function WordCounterTool({ tool }: { tool: ToolDefinition }) {
   const [text, setText] = useState(SAMPLE_TEXT);
   const stats = useMemo(() => analyzeWords(text), [text]);
+  const readability = useMemo(() => analyzeReadabilityAndKeywords(text), [text]);
 
   return (
     <ToolWorkspace tool={tool} hideResetButton>
@@ -63,6 +67,66 @@ export default function WordCounterTool({ tool }: { tool: ToolDefinition }) {
             placeholder="Paste or type your text here to count words, characters, sentences, and paragraphs..."
             className="w-full rounded-xl border border-slate-200 bg-white p-4 text-sm leading-relaxed text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
           />
+        </div>
+
+        {/* Readability & Keyword Density */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 lg:col-span-5 dark:border-slate-800 dark:bg-slate-900/70">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+              Readability Analysis
+            </h2>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-900/60 dark:bg-indigo-950/30">
+                <p className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">Flesch Reading Ease</p>
+                <p data-testid="wc-flesch-score" className="mt-1 font-mono text-xl font-extrabold text-indigo-950 dark:text-white">
+                  {readability.fleschReadingEase} / 100
+                </p>
+                <p className="text-[11px] text-indigo-700/80 dark:text-indigo-300">{readability.readingLevelLabel}</p>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/50">
+                <p className="text-[11px] font-semibold text-slate-500">Flesch-Kincaid Grade</p>
+                <p className="mt-1 font-mono text-xl font-extrabold text-slate-900 dark:text-white">
+                  Grade {readability.fleschKincaidGrade}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {readability.averageWordsPerSentence} words/sentence
+                </p>
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Estimated syllables: <span className="font-mono font-semibold">{readability.syllableCount.toLocaleString()}</span>
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-4 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900/70">
+            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+              Top Keyword Density (Excluding Stopwords)
+            </h2>
+            {readability.topKeywords.length === 0 ? (
+              <p className="text-xs text-slate-500">Enter text with words of 3+ letters to inspect keyword frequency.</p>
+            ) : (
+              <div className="max-h-44 overflow-auto">
+                <table className="w-full border-collapse text-left font-mono text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-[10px] uppercase text-slate-500 dark:border-slate-800">
+                      <th className="py-1.5 pr-2">Keyword</th>
+                      <th className="py-1.5 px-2 text-right">Count</th>
+                      <th className="py-1.5 pl-2 text-right">Density</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                    {readability.topKeywords.map((kw) => (
+                      <tr key={kw.word}>
+                        <td className="py-1.5 pr-2 font-semibold text-slate-800 dark:text-slate-100">{kw.word}</td>
+                        <td className="py-1.5 px-2 text-right text-slate-600 dark:text-slate-300">{kw.count}</td>
+                        <td className="py-1.5 pl-2 text-right text-indigo-700 dark:text-indigo-300">{kw.densityPercent}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </ToolWorkspace>

@@ -16,7 +16,7 @@ export function PrivacyPage() {
         Privacy Policy
       </h1>
       <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-        Effective Date: Phase 1 Release · Last Updated 2026
+        Last Updated: 2026
       </p>
 
       <div className="mt-8 space-y-8 text-sm leading-relaxed text-slate-600 dark:text-slate-300">

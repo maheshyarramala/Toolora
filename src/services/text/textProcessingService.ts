@@ -770,3 +770,167 @@ export function reverseText(
   // chars-in-words
   return text.replace(/[^\s]+/g, (word) => reverseGraphemeString(word));
 }
+
+// ---------------------------------------------------------------------------
+// Phase 18: Readability, Keyword Density & Unicode Codepoint Inspector
+// ---------------------------------------------------------------------------
+export interface KeywordDensityEntry {
+  word: string;
+  count: number;
+  densityPercent: number;
+}
+
+export interface ReadabilityAndKeywordsResult {
+  wordCount: number;
+  sentenceCount: number;
+  syllableCount: number;
+  fleschReadingEase: number;
+  fleschKincaidGrade: number;
+  readingLevelLabel: string;
+  averageWordsPerSentence: number;
+  topKeywords: KeywordDensityEntry[];
+}
+
+const ENGLISH_STOPWORDS = new Set([
+  'the', 'and', 'for', 'that', 'with', 'this', 'from', 'have', 'your', 'will',
+  'into', 'about', 'they', 'their', 'there', 'which', 'when', 'what', 'were',
+  'been', 'also', 'more', 'most', 'some', 'such', 'than', 'then', 'them', 'only',
+  'over', 'very', 'just', 'like', 'make', 'made', 'each', 'other', 'does', 'done',
+  'not', 'are', 'was', 'but', 'all', 'can', 'has', 'had', 'her', 'his', 'its',
+  'our', 'out', 'who', 'you', 'how', 'why', 'too', 'use', 'using', 'used',
+]);
+
+function countWordSyllables(rawWord: string): number {
+  const clean = rawWord.toLowerCase().replace(/[^a-z]/g, '');
+  if (!clean) return 0;
+  if (clean.length <= 3) return 1;
+  const trimmed = clean.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '').replace(/^y/, '');
+  const matches = trimmed.match(/[aeiouy]{1,2}/g);
+  return Math.max(1, matches ? matches.length : 1);
+}
+
+export function analyzeReadabilityAndKeywords(text: string): ReadabilityAndKeywordsResult {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return {
+      wordCount: 0,
+      sentenceCount: 0,
+      syllableCount: 0,
+      fleschReadingEase: 0,
+      fleschKincaidGrade: 0,
+      readingLevelLabel: 'No text',
+      averageWordsPerSentence: 0,
+      topKeywords: [],
+    };
+  }
+
+  const rawWords = trimmed.split(/\s+/).filter(Boolean);
+  const wordCount = rawWords.length;
+  const sentenceCount = Math.max(
+    1,
+    trimmed
+      .split(/[.!?]+(?=\s|$)/)
+      .map((s) => s.trim())
+      .filter(Boolean).length,
+  );
+
+  let syllableCount = 0;
+  const freq = new Map<string, number>();
+
+  for (const raw of rawWords) {
+    syllableCount += countWordSyllables(raw);
+    const normalized = raw.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+    if (normalized.length >= 3 && !ENGLISH_STOPWORDS.has(normalized)) {
+      freq.set(normalized, (freq.get(normalized) ?? 0) + 1);
+    }
+  }
+
+  const avgWordsPerSentence = wordCount / sentenceCount;
+  const avgSyllablesPerWord = wordCount > 0 ? syllableCount / wordCount : 0;
+
+  const rawEase = 206.835 - 1.015 * avgWordsPerSentence - 84.6 * avgSyllablesPerWord;
+  const fleschReadingEase = Math.max(0, Math.min(100, Math.round(rawEase * 10) / 10));
+  const rawGrade = 0.39 * avgWordsPerSentence + 11.8 * avgSyllablesPerWord - 15.59;
+  const fleschKincaidGrade = Math.max(0, Math.round(rawGrade * 10) / 10);
+
+  const readingLevelLabel =
+    fleschReadingEase >= 80
+      ? 'Easy (Grade 5–6)'
+      : fleschReadingEase >= 65
+        ? 'Plain English (Grade 7–8)'
+        : fleschReadingEase >= 50
+          ? 'High School (Grade 9–12)'
+          : fleschReadingEase >= 30
+            ? 'College / Technical'
+            : 'Academic / Dense';
+
+  const topKeywords: KeywordDensityEntry[] = Array.from(freq.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 10)
+    .map(([word, count]) => ({
+      word,
+      count,
+      densityPercent: Math.round((count / wordCount) * 1000) / 10,
+    }));
+
+  return {
+    wordCount,
+    sentenceCount,
+    syllableCount,
+    fleschReadingEase,
+    fleschKincaidGrade,
+    readingLevelLabel,
+    averageWordsPerSentence: Math.round(avgWordsPerSentence * 10) / 10,
+    topKeywords,
+  };
+}
+
+export interface UnicodeCharInspectionRow {
+  index: number;
+  grapheme: string;
+  codePoints: string;
+  utf8Hex: string;
+  utf16Units: number;
+}
+
+export function inspectUnicodeCharacters(
+  text: string,
+  maxItems = 120,
+): { rows: UnicodeCharInspectionRow[]; totalGraphemes: number; truncated: boolean } {
+  const graphemes = splitGraphemes(text);
+  if (graphemes.length === 0) {
+    return { rows: [], totalGraphemes: 0, truncated: false };
+  }
+  const encoder = new TextEncoder();
+  const limit = Math.max(1, Math.min(maxItems, graphemes.length));
+  const rows: UnicodeCharInspectionRow[] = [];
+
+  for (let i = 0; i < limit; i += 1) {
+    const grapheme = graphemes[i];
+    const cps: string[] = [];
+    for (const ch of grapheme) {
+      const cp = ch.codePointAt(0);
+      if (cp !== undefined) {
+        cps.push(`U+${cp.toString(16).toUpperCase().padStart(4, '0')}`);
+      }
+    }
+    const bytes = encoder.encode(grapheme);
+    const utf8Hex = Array.from(bytes)
+      .map((b) => b.toString(16).toUpperCase().padStart(2, '0'))
+      .join(' ');
+
+    rows.push({
+      index: i + 1,
+      grapheme,
+      codePoints: cps.join(' '),
+      utf8Hex,
+      utf16Units: grapheme.length,
+    });
+  }
+
+  return {
+    rows,
+    totalGraphemes: graphemes.length,
+    truncated: graphemes.length > limit,
+  };
+}

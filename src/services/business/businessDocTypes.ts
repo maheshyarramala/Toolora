@@ -30,6 +30,7 @@ export interface DocumentLineItem {
   description: string;
   quantity: number;
   unitPrice: number;
+  taxRatePercent?: number;
 }
 
 export type TaxMode = 'none' | 'flat' | 'gst-intra' | 'gst-inter';
@@ -45,7 +46,15 @@ export interface DiscountConfig {
   value: number;
 }
 
-export type CommercialDocKind = 'invoice' | 'quotation' | 'purchase-order';
+export type CommercialDocKind = 'invoice' | 'quotation' | 'purchase-order' | 'delivery-challan';
+
+export interface UpiPaymentConfig {
+  enabled: boolean;
+  upiId: string;
+  payeeName?: string;
+  includeAmount: boolean;
+  note?: string;
+}
 
 export interface CommercialDocumentData {
   kind: CommercialDocKind;
@@ -55,6 +64,8 @@ export interface CommercialDocumentData {
   secondaryDate: string;
   currency: CurrencyCode;
   logoDataUrl?: string;
+  signatureDataUrl?: string;
+  roundOff?: boolean;
   sender: BusinessParty;
   recipient: BusinessParty;
   deliveryAddress?: string;
@@ -62,12 +73,20 @@ export interface CommercialDocumentData {
   discount: DiscountConfig;
   tax: TaxConfig;
   paymentDetails: string;
+  upiPayment?: UpiPaymentConfig;
   notes: string;
   terms: string;
 }
 
+export interface TaxRateBreakdownRow {
+  ratePercent: number;
+  taxableMinor: number;
+  taxMinor: number;
+}
+
 export interface CommercialTotals {
   lineTotalsMinor: number[];
+  lineTaxMinor: number[];
   subtotalMinor: number;
   discountMinor: number;
   taxableMinor: number;
@@ -75,13 +94,16 @@ export interface CommercialTotals {
   cgstMinor: number;
   sgstMinor: number;
   igstMinor: number;
+  roundOffMinor: number;
   grandTotalMinor: number;
+  taxBreakdown: TaxRateBreakdownRow[];
 }
 
 export function calculateCommercialTotals(
   items: DocumentLineItem[],
   discount: DiscountConfig,
   tax: TaxConfig,
+  roundOff = false,
 ): CommercialTotals {
   const lineTotalsMinor = items.map((item) => {
     const qty = Math.max(0, Number.isFinite(item.quantity) ? item.quantity : 0);
@@ -101,28 +123,75 @@ export function calculateCommercialTotals(
 
   const taxableMinor = Math.max(0, subtotalMinor - discountMinor);
 
+  const safeDocRate = Math.max(0, Number.isFinite(tax.ratePercent) ? tax.ratePercent : 0);
+  const hasPerLineRates = items.some(
+    (item) => typeof item.taxRatePercent === 'number' && Number.isFinite(item.taxRatePercent),
+  );
+
   let taxMinor = 0;
   let cgstMinor = 0;
   let sgstMinor = 0;
   let igstMinor = 0;
+  const lineTaxMinor: number[] = items.map(() => 0);
+  const breakdownMap = new Map<number, { taxableMinor: number; taxMinor: number }>();
 
-  const safeRate = Math.max(0, Number.isFinite(tax.ratePercent) ? tax.ratePercent : 0);
+  if (tax.mode !== 'none') {
+    if (hasPerLineRates && subtotalMinor > 0) {
+      let remainingDiscount = discountMinor;
+      items.forEach((item, idx) => {
+        const lineSub = lineTotalsMinor[idx] ?? 0;
+        const lineDisc =
+          idx === items.length - 1
+            ? Math.min(lineSub, remainingDiscount)
+            : Math.min(lineSub, Math.round((lineSub / subtotalMinor) * discountMinor));
+        remainingDiscount = Math.max(0, remainingDiscount - lineDisc);
+        const lineTaxable = Math.max(0, lineSub - lineDisc);
+        const rate =
+          typeof item.taxRatePercent === 'number' && Number.isFinite(item.taxRatePercent)
+            ? Math.max(0, item.taxRatePercent)
+            : safeDocRate;
+        const lTax = percentOfMinor(lineTaxable, rate);
+        lineTaxMinor[idx] = lTax;
+        taxMinor += lTax;
+        const prev = breakdownMap.get(rate) ?? { taxableMinor: 0, taxMinor: 0 };
+        breakdownMap.set(rate, {
+          taxableMinor: prev.taxableMinor + lineTaxable,
+          taxMinor: prev.taxMinor + lTax,
+        });
+      });
+    } else {
+      taxMinor = percentOfMinor(taxableMinor, safeDocRate);
+      if (safeDocRate > 0) {
+        breakdownMap.set(safeDocRate, { taxableMinor, taxMinor });
+      }
+    }
 
-  if (tax.mode === 'flat') {
-    taxMinor = percentOfMinor(taxableMinor, safeRate);
-  } else if (tax.mode === 'gst-intra') {
-    taxMinor = percentOfMinor(taxableMinor, safeRate);
-    cgstMinor = Math.floor(taxMinor / 2);
-    sgstMinor = taxMinor - cgstMinor;
-  } else if (tax.mode === 'gst-inter') {
-    taxMinor = percentOfMinor(taxableMinor, safeRate);
-    igstMinor = taxMinor;
+    if (tax.mode === 'gst-intra') {
+      cgstMinor = Math.floor(taxMinor / 2);
+      sgstMinor = taxMinor - cgstMinor;
+    } else if (tax.mode === 'gst-inter') {
+      igstMinor = taxMinor;
+    }
   }
 
-  const grandTotalMinor = taxableMinor + taxMinor;
+  const rawGrandTotalMinor = taxableMinor + taxMinor;
+  const roundedGrandTotalMinor = roundOff
+    ? Math.round(rawGrandTotalMinor / 100) * 100
+    : rawGrandTotalMinor;
+  const roundOffMinor = roundedGrandTotalMinor - rawGrandTotalMinor;
+  const grandTotalMinor = roundedGrandTotalMinor;
+
+  const taxBreakdown: TaxRateBreakdownRow[] = Array.from(breakdownMap.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([ratePercent, vals]) => ({
+      ratePercent,
+      taxableMinor: vals.taxableMinor,
+      taxMinor: vals.taxMinor,
+    }));
 
   return {
     lineTotalsMinor,
+    lineTaxMinor,
     subtotalMinor,
     discountMinor,
     taxableMinor,
@@ -130,7 +199,9 @@ export function calculateCommercialTotals(
     cgstMinor,
     sgstMinor,
     igstMinor,
+    roundOffMinor,
     grandTotalMinor,
+    taxBreakdown,
   };
 }
 
@@ -376,6 +447,7 @@ export function stageQuotationForInvoiceConversion(quotation: CommercialDocument
     recipient: { ...quotation.recipient },
     discount: { ...quotation.discount },
     tax: { ...quotation.tax },
+    upiPayment: quotation.upiPayment ? { ...quotation.upiPayment } : undefined,
   };
 }
 
@@ -488,7 +560,215 @@ export function createSampleInvoice(): CommercialDocumentData {
     discount: { type: 'percent', value: 5 },
     tax: { mode: 'gst-intra', label: 'GST', ratePercent: 18 },
     paymentDetails: 'Bank: Example Commercial Bank · A/C: 001234567890 · IFSC: EXMP0001042',
+    upiPayment: {
+      enabled: true,
+      upiId: 'northstar@okaxis',
+      payeeName: 'Northstar Web Studio',
+      includeAmount: true,
+      note: 'INV-2026-104',
+    },
     notes: 'Thank you for your business. Please include the invoice number in your payment reference.',
     terms: 'Payment due within 15 days. User-generated commercial draft.',
   };
 }
+
+// ---------------------------------------------------------------------------
+// Reusable Local Company Profile (Shared across Invoice, Quotation, PO, Challan)
+// ---------------------------------------------------------------------------
+const COMPANY_PROFILE_STORAGE_KEY = 'toolora_company_profile_v1';
+
+export interface SavedCompanyProfile {
+  sender: BusinessParty;
+  currency: CurrencyCode;
+  logoDataUrl?: string;
+  signatureDataUrl?: string;
+  paymentDetails: string;
+  upiId?: string;
+  savedAt: string;
+}
+
+export function saveCompanyProfileLocally(doc: CommercialDocumentData): boolean {
+  const fullPayload: SavedCompanyProfile = {
+    sender: { ...doc.sender },
+    currency: doc.currency,
+    logoDataUrl: doc.logoDataUrl,
+    signatureDataUrl: doc.signatureDataUrl,
+    paymentDetails: doc.paymentDetails,
+    upiId: doc.upiPayment?.upiId?.trim() || undefined,
+    savedAt: new Date().toISOString(),
+  };
+
+  try {
+    window.localStorage.setItem(COMPANY_PROFILE_STORAGE_KEY, JSON.stringify(fullPayload));
+    return true;
+  } catch {
+    // Fallback without large base64 images if storage quota is tight
+    try {
+      const compactPayload: SavedCompanyProfile = {
+        sender: { ...doc.sender },
+        currency: doc.currency,
+        paymentDetails: doc.paymentDetails,
+        upiId: doc.upiPayment?.upiId?.trim() || undefined,
+        savedAt: fullPayload.savedAt,
+      };
+      window.localStorage.setItem(COMPANY_PROFILE_STORAGE_KEY, JSON.stringify(compactPayload));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+export function loadSavedCompanyProfile(): SavedCompanyProfile | null {
+  try {
+    const raw = window.localStorage.getItem(COMPANY_PROFILE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedCompanyProfile>;
+    if (!parsed || typeof parsed !== 'object' || !parsed.sender) return null;
+    return parsed as SavedCompanyProfile;
+  } catch {
+    return null;
+  }
+}
+
+export function clearSavedCompanyProfile(): void {
+  try {
+    window.localStorage.removeItem(COMPANY_PROFILE_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Named Opt-In Local Business Templates (Max 10, Explicit User Action Only)
+// ---------------------------------------------------------------------------
+const NAMED_TEMPLATES_STORAGE_KEY = 'toolora_business_named_templates_v1';
+const MAX_NAMED_TEMPLATES = 10;
+
+export interface SavedNamedBusinessTemplate {
+  id: string;
+  name: string;
+  currency: CurrencyCode;
+  sender: BusinessParty;
+  tax: TaxConfig;
+  roundOff?: boolean;
+  paymentDetails: string;
+  terms: string;
+  notes: string;
+  savedAt: string;
+}
+
+export function listNamedBusinessTemplates(): SavedNamedBusinessTemplate[] {
+  try {
+    const raw = window.localStorage.getItem(NAMED_TEMPLATES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as SavedNamedBusinessTemplate[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveNamedBusinessTemplate(
+  name: string,
+  doc: CommercialDocumentData,
+): SavedNamedBusinessTemplate[] {
+  const cleanName = name.trim().slice(0, 60) || 'Untitled Template';
+  const existing = listNamedBusinessTemplates();
+  const entry: SavedNamedBusinessTemplate = {
+    id: `tpl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    name: cleanName,
+    currency: doc.currency,
+    sender: { ...doc.sender },
+    tax: { ...doc.tax },
+    roundOff: doc.roundOff,
+    paymentDetails: doc.paymentDetails,
+    terms: doc.terms,
+    notes: doc.notes,
+    savedAt: new Date().toISOString(),
+  };
+  const next = [entry, ...existing.filter((t) => t.name.toLowerCase() !== cleanName.toLowerCase())].slice(
+    0,
+    MAX_NAMED_TEMPLATES,
+  );
+  try {
+    window.localStorage.setItem(NAMED_TEMPLATES_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota error
+  }
+  return next;
+}
+
+export function deleteNamedBusinessTemplate(id: string): SavedNamedBusinessTemplate[] {
+  const next = listNamedBusinessTemplates().filter((t) => t.id !== id);
+  try {
+    window.localStorage.setItem(NAMED_TEMPLATES_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+  return next;
+}
+
+export function clearAllNamedBusinessTemplates(): void {
+  try {
+    window.localStorage.removeItem(NAMED_TEMPLATES_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Cash Flow Statement Model (#55 Extension)
+// ---------------------------------------------------------------------------
+export interface CashFlowItem {
+  id: string;
+  label: string;
+  amount: number;
+  direction: 'inflow' | 'outflow';
+}
+
+export interface CashFlowStatementData {
+  businessName: string;
+  reportingPeriod: string;
+  currency: CurrencyCode;
+  openingCash: number;
+  operatingItems: CashFlowItem[];
+  investingItems: CashFlowItem[];
+  financingItems: CashFlowItem[];
+}
+
+export interface CashFlowSummary {
+  openingCashMinor: number;
+  operatingNetMinor: number;
+  investingNetMinor: number;
+  financingNetMinor: number;
+  netCashChangeMinor: number;
+  closingCashMinor: number;
+}
+
+export function calculateCashFlowSummary(data: CashFlowStatementData): CashFlowSummary {
+  const sumSection = (items: CashFlowItem[]) =>
+    sumMinor(
+      items.map((item) => {
+        const amt = Math.max(0, toMinorUnits(item.amount));
+        return item.direction === 'inflow' ? amt : -amt;
+      }),
+    );
+
+  const openingCashMinor = toMinorUnits(data.openingCash);
+  const operatingNetMinor = sumSection(data.operatingItems);
+  const investingNetMinor = sumSection(data.investingItems);
+  const financingNetMinor = sumSection(data.financingItems);
+  const netCashChangeMinor = operatingNetMinor + investingNetMinor + financingNetMinor;
+  const closingCashMinor = openingCashMinor + netCashChangeMinor;
+
+  return {
+    openingCashMinor,
+    operatingNetMinor,
+    investingNetMinor,
+    financingNetMinor,
+    netCashChangeMinor,
+    closingCashMinor,
+  };
+}
+

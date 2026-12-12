@@ -12,8 +12,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ToolWorkspace } from '../../components/engine/ToolWorkspace';
+import { AudioWaveformView } from '../../components/media/MediaShared';
 import { useToast } from '../../hooks/useToast';
 import { formatFileSize, downloadBlob } from '../../services/fileService';
+import { computeWaveformPeaks, decodeAudioFile } from '../../services/media/audioEngineService';
 import {
   MEDIA_STUDIO_OPERATIONS,
   runMediaStudioRequest,
@@ -69,6 +71,11 @@ export default function MediaStudioTool({ tool }: ToolWorkspaceProps) {
   const [error, setError] = useState<string | null>(null);
   const [cancelled, setCancelled] = useState(false);
   const [result, setResult] = useState<MediaStudioResult | null>(null);
+  const [waveformState, setWaveformState] = useState<{
+    file: File | null;
+    peaks: number[];
+    duration: number;
+  }>({ file: null, peaks: [], duration: 0 });
   const abortRef = useRef<AbortController | null>(null);
   const { showToast } = useToast();
 
@@ -81,10 +88,77 @@ export default function MediaStudioTool({ tool }: ToolWorkspaceProps) {
     [files, kind, operation],
   );
 
-  useEffect(() => () => {
-    abortRef.current?.abort();
-    abortRef.current = null;
+  const primaryFile = files[0] ?? null;
+
+  const sourcePreviewUrl = useMemo(() => {
+    if (!primaryFile || typeof URL.createObjectURL !== 'function') return null;
+    return URL.createObjectURL(primaryFile);
+  }, [primaryFile]);
+
+  const outputPreviewUrls = useMemo(() => {
+    if (!result || result.outputs.length === 0 || typeof URL.createObjectURL !== 'function') {
+      return {} as Record<number, string>;
+    }
+    const created: Record<number, string> = {};
+    result.outputs.forEach((output, idx) => {
+      if (output.mimeType.startsWith('video/') || output.mimeType.startsWith('audio/')) {
+        created[idx] = URL.createObjectURL(new Blob([output.buffer], { type: output.mimeType }));
+      }
+    });
+    return created;
+  }, [result]);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+      abortRef.current = null;
+    };
   }, []);
+
+  useEffect(() => {
+    if (!sourcePreviewUrl) return;
+    return () => {
+      if (typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(sourcePreviewUrl);
+      }
+    };
+  }, [sourcePreviewUrl]);
+
+  useEffect(() => {
+    const urls = Object.values(outputPreviewUrls);
+    if (urls.length === 0) return;
+    return () => {
+      if (typeof URL.revokeObjectURL === 'function') {
+        urls.forEach((url) => URL.revokeObjectURL(url));
+      }
+    };
+  }, [outputPreviewUrls]);
+
+  useEffect(() => {
+    if (kind !== 'audio' || !primaryFile || primaryFile.size > 50 * 1024 * 1024) {
+      return;
+    }
+    let active = true;
+    void decodeAudioFile(primaryFile)
+      .then((decoded) => {
+        if (!active) return;
+        setWaveformState({
+          file: primaryFile,
+          peaks: computeWaveformPeaks(decoded.channelData, 100),
+          duration: decoded.duration,
+        });
+      })
+      .catch(() => {
+        // Preview waveform is optional; do not block metadata/processing flows
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [primaryFile, kind]);
+
+  const audioPeaks = primaryFile && waveformState.file === primaryFile ? waveformState.peaks : [];
+  const audioDuration = primaryFile && waveformState.file === primaryFile ? waveformState.duration : 0;
 
   const updateOptions = (patch: Partial<MediaStudioOptions>) => {
     setOptions((current) => ({ ...current, ...patch }));
@@ -423,14 +497,40 @@ export default function MediaStudioTool({ tool }: ToolWorkspaceProps) {
                 </label>
 
                 {files.length > 0 && (
-                  <ul aria-label="Selected media files" className="divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
-                    {files.map((file, index) => (
-                      <li key={`${file.name}-${file.lastModified}-${index}`} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                        <span className="min-w-0 truncate text-slate-800 dark:text-slate-200">{file.name}</span>
-                        <span className="shrink-0 text-xs text-slate-500">{formatFileSize(file.size)}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="space-y-3">
+                    <ul aria-label="Selected media files" className="divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+                      {files.map((file, index) => (
+                        <li key={`${file.name}-${file.lastModified}-${index}`} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                          <span className="min-w-0 truncate text-slate-800 dark:text-slate-200">{file.name}</span>
+                          <span className="shrink-0 text-xs text-slate-500">{formatFileSize(file.size)}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    {sourcePreviewUrl && (
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900/60">
+                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                          Source Preview
+                        </p>
+                        {kind === 'video' ? (
+                          <video controls src={sourcePreviewUrl} className="max-h-56 w-full rounded bg-black" />
+                        ) : (
+                          <div className="space-y-2">
+                            {audioPeaks.length > 0 && audioDuration > 0 && (
+                              <AudioWaveformView
+                                peaks={audioPeaks}
+                                duration={audioDuration}
+                                startSec={options.startSec ?? 0}
+                                endSec={options.endSec ?? audioDuration}
+                                playheadSec={null}
+                              />
+                            )}
+                            <audio controls src={sourcePreviewUrl} className="w-full" />
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -509,23 +609,31 @@ export default function MediaStudioTool({ tool }: ToolWorkspaceProps) {
               )}
               {result.note && <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{result.note}</p>}
               {result.outputs.length > 0 && (
-                <ul className="mt-4 space-y-2">
+                <ul className="mt-4 space-y-3">
                   {result.outputs.map((output, index) => (
-                    <li key={`${output.fileName}-${index}`} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-slate-900 dark:text-white">{output.fileName}</p>
-                        <p className="mt-1 text-xs text-slate-500">
-                          {formatFileSize(output.buffer.byteLength)}
-                          {files.length === 1 && operation === 'compress' ? ` · source ${formatFileSize(files[0].size)}` : ''}
-                        </p>
+                    <li key={`${output.fileName}-${index}`} className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-slate-900 dark:text-white">{output.fileName}</p>
+                          <p className="mt-1 text-xs text-slate-500">
+                            {formatFileSize(output.buffer.byteLength)} · {output.mimeType}
+                            {files.length === 1 && operation === 'compress' ? ` · source ${formatFileSize(files[0].size)}` : ''}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => downloadBlob(new Blob([output.buffer], { type: output.mimeType }), output.fileName)}
+                          className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900"
+                        >
+                          <Download size={16} /> Download
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => downloadBlob(new Blob([output.buffer], { type: output.mimeType }), output.fileName)}
-                        className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900"
-                      >
-                        <Download size={16} /> Download
-                      </button>
+                      {outputPreviewUrls[index] && output.mimeType.startsWith('video/') && (
+                        <video controls src={outputPreviewUrls[index]} className="max-h-56 w-full rounded bg-black" />
+                      )}
+                      {outputPreviewUrls[index] && output.mimeType.startsWith('audio/') && (
+                        <audio controls src={outputPreviewUrls[index]} className="w-full" />
+                      )}
                     </li>
                   ))}
                 </ul>

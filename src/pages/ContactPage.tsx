@@ -90,8 +90,8 @@ export function ContactPage() {
       </h1>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-400">
         Have a tool suggestion, accessibility improvement, or bug report? Fill in the form below to
-        prepare a structured message. Because Toolora runs without unnecessary backend servers in
-        Phase 1, your message is formatted locally so you can copy it or open it in your email client.
+        prepare a structured message. Because Toolora runs privately without backend form trackers,
+        your message is formatted locally so you can copy it or open it in your email client.
       </p>
 
       <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
@@ -237,9 +237,9 @@ export function ContactPage() {
                 Direct &amp; Transparent Communication
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                Toolora avoids unnecessary server-side form collectors during the static foundation
-                phase. Validating your note locally prepares a clean summary you can send via your
-                preferred email client or GitHub issue tracker.
+                Toolora avoids server-side form collectors and tracking scripts. Validating your note
+                locally prepares a clean summary you can send via your preferred email client or
+                issue tracker.
               </p>
             </div>
           )}

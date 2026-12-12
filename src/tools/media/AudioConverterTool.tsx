@@ -1,27 +1,31 @@
-import { Download, Music, Package, RefreshCw } from 'lucide-react';
+import { Combine, Download, Music, Sliders } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DevErrorBanner, DevSuccessBanner } from '../../components/developer/DevCodePanel';
+import { BatchQueuePanel } from '../../components/engine/BatchQueuePanel';
 import { FileUploader } from '../../components/engine/FileUploader';
 import { ToolWorkspace } from '../../components/engine/ToolWorkspace';
-import { MediaCapabilityBanner, MediaProgressBar } from '../../components/media/MediaShared';
+import { MediaCapabilityBanner } from '../../components/media/MediaShared';
+import { useBatchProcessor } from '../../hooks/useBatchProcessor';
 import { useToast } from '../../hooks/useToast';
 import {
-  createZipFromOutputs,
   downloadBlob,
   formatFileSize,
   ObjectUrlManager,
 } from '../../services/fileService';
-import { validateFiles } from '../../services/fileValidationService';
 import {
+  applyAudioFade,
+  applyAudioGain,
   convertAudioFile,
-  type AudioConversionResult,
+  decodeAudioFile,
+  encodeWavFromChannels,
+  mergeDecodedAudioBuffers,
 } from '../../services/media/audioEngineService';
 import {
   detectMediaCapabilities,
   formatMediaTime,
   MEDIA_LIMITS,
 } from '../../services/media/codecSupportService';
-import type { FileValidationRule, ValidatedFileItem } from '../../types/engine';
+import type { FileValidationRule } from '../../types/engine';
 import type { ToolWorkspaceProps } from '../../types/tool';
 
 const AUDIO_VALIDATION: FileValidationRule = {
@@ -29,47 +33,42 @@ const AUDIO_VALIDATION: FileValidationRule = {
   allowedMimeTypes: ['audio/*', 'video/webm'],
   maxFileSizeBytes: MEDIA_LIMITS.MAX_AUDIO_FILE_BYTES,
   maxTotalSizeBytes: 200 * 1024 * 1024,
-  maxFiles: 10,
-  verifySignature: false, // Allow browser decodeAudioData to determine real codec support across FLAC/AAC/M4A/OGG/MP3/WAV
+  maxFiles: 12,
+  verifySignature: false,
 };
-
-interface ConvertedAudioItem extends AudioConversionResult {
-  id: string;
-  sourceName: string;
-  sourceSize: number;
-  previewUrl: string;
-}
 
 export default function AudioConverterTool({ tool }: ToolWorkspaceProps) {
   const capabilities = useMemo(() => detectMediaCapabilities(), []);
   const formats = capabilities.audioExportFormats;
 
-  const [files, setFiles] = useState<ValidatedFileItem[]>([]);
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
-  const [validationWarnings, setValidationWarnings] = useState<string[]>([]);
-
   const [selectedFormatId, setSelectedFormatId] = useState<string>(formats[0]?.id ?? 'wav-pcm16');
-  const [sampleRate, setSampleRate] = useState<number>(0); // 0 = keep original
+  const [sampleRate, setSampleRate] = useState<number>(0);
   const [channels, setChannels] = useState<'original' | 'mono' | 'stereo'>('original');
   const [bitrateKbps, setBitrateKbps] = useState<number>(128);
+  const [gainPercent, setGainPercent] = useState<number>(100);
+  const [fadeInSec, setFadeInSec] = useState<number>(0);
+  const [fadeOutSec, setFadeOutSec] = useState<number>(0);
 
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState({ percent: 0, message: '' });
-  const [error, setError] = useState<string | null>(null);
-  const [outputs, setOutputs] = useState<ConvertedAudioItem[]>([]);
+  const [merging, setMerging] = useState(false);
+  const [mergeError, setMergeError] = useState<string | null>(null);
+  const [mergedOutput, setMergedOutput] = useState<{
+    blob: Blob;
+    fileName: string;
+    durationSeconds: number;
+    sampleRate: number;
+    channels: number;
+    previewUrl: string;
+  } | null>(null);
 
-  const abortRef = useRef<AbortController | null>(null);
   const urlManagerRef = useRef<ObjectUrlManager | null>(null);
-  const { showToast } = useToast();
-
   if (urlManagerRef.current === null) {
     urlManagerRef.current = new ObjectUrlManager();
   }
+  const { showToast } = useToast();
 
   useEffect(() => {
     const manager = urlManagerRef.current;
     return () => {
-      abortRef.current?.abort();
       manager?.revokeAll();
     };
   }, []);
@@ -79,121 +78,77 @@ export default function AudioConverterTool({ tool }: ToolWorkspaceProps) {
     [formats, selectedFormatId],
   );
 
-  const clearOutputs = () => {
-    urlManagerRef.current?.revokeAll();
-    setOutputs([]);
-  };
+  const batch = useBatchProcessor({
+    validation: AUDIO_VALIDATION,
+    concurrency: 1,
+    zipFileName: 'toolora-converted-audio.zip',
+    processor: async ({ item, signal, reportProgress }) => {
+      if (!selectedFormat) {
+        throw new Error('Select an output audio format.');
+      }
+      const converted = await convertAudioFile(item.file, {
+        format: selectedFormat,
+        sampleRate,
+        channels,
+        audioBitsPerSecond: bitrateKbps * 1000,
+        gainPercent,
+        fadeInSec,
+        fadeOutSec,
+        signal,
+        onProgress: (pct) => reportProgress(pct),
+      });
+      return {
+        blob: converted.blob,
+        fileName: converted.fileName,
+        mimeType: converted.mimeType,
+        sizeBytes: converted.sizeBytes,
+        summary: `${formatMediaTime(converted.durationSeconds)} · ${converted.sampleRate.toLocaleString()} Hz · ${converted.numberOfChannels === 1 ? 'Mono' : 'Stereo'}`,
+      };
+    },
+  });
 
-  const handleFilesSelected = async (incoming: File[] | FileList) => {
-    setError(null);
-    const result = await validateFiles(Array.from(incoming), files, AUDIO_VALIDATION);
-    setValidationErrors(result.errors.map((e) => e.message));
-    setValidationWarnings(result.warnings);
-    if (result.accepted.length > 0) {
-      setFiles((prev) => [...prev, ...result.accepted]);
-      clearOutputs();
+  const handleMergeClips = async () => {
+    if (batch.items.length < 2) return;
+    setMerging(true);
+    setMergeError(null);
+    if (mergedOutput?.previewUrl) {
+      urlManagerRef.current?.revoke(mergedOutput.previewUrl);
+      setMergedOutput(null);
     }
-  };
-
-  const handleRemoveFile = (id: string) => {
-    setFiles((prev) => prev.filter((item) => item.id !== id));
-    clearOutputs();
-  };
-
-  const handleClearAll = () => {
-    abortRef.current?.abort();
-    setFiles([]);
-    setValidationErrors([]);
-    setValidationWarnings([]);
-    setError(null);
-    clearOutputs();
-  };
-
-  const handleConvert = async () => {
-    if (files.length === 0 || !selectedFormat) return;
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    setBusy(true);
-    setError(null);
-    clearOutputs();
-    setProgress({ percent: 2, message: 'Preparing audio conversion...' });
-
-    const results: ConvertedAudioItem[] = [];
-    const failedFiles: string[] = [];
 
     try {
-      for (let i = 0; i < files.length; i += 1) {
-        if (controller.signal.aborted) {
-          throw new Error('Audio conversion was cancelled.');
-        }
-        const item = files[i];
-        try {
-          const converted = await convertAudioFile(item.file, {
-            format: selectedFormat,
-            sampleRate,
-            channels,
-            audioBitsPerSecond: bitrateKbps * 1000,
-            signal: controller.signal,
-            onProgress: (pct, msg) => {
-              const overall = Math.round(((i + pct / 100) / files.length) * 100);
-              setProgress({
-                percent: overall,
-                message: `[${i + 1}/${files.length}] ${item.name}: ${msg}`,
-              });
-            },
-          });
-          const previewUrl = urlManagerRef.current!.create(converted.blob);
-          results.push({
-            ...converted,
-            id: `${item.id}-${Date.now()}`,
-            sourceName: item.name,
-            sourceSize: item.size,
-            previewUrl,
-          });
-        } catch (fileErr) {
-          if (controller.signal.aborted) {
-            throw fileErr;
-          }
-          failedFiles.push(
-            fileErr instanceof Error ? fileErr.message : `Failed to convert "${item.name}".`,
-          );
-        }
+      const decodedClips = [];
+      for (const item of batch.items) {
+        decodedClips.push(await decodeAudioFile(item.fileItem.file));
       }
-
-      setOutputs(results);
-      if (failedFiles.length > 0) {
-        setError(failedFiles.join(' '));
-      } else if (results.length > 0) {
-        showToast({
-          title: 'Audio converted locally',
-          description: `Converted ${results.length} file${results.length === 1 ? '' : 's'} to ${selectedFormat.label}.`,
-          variant: 'success',
-        });
+      const targetRate = sampleRate > 0 ? sampleRate : decodedClips[0].sampleRate;
+      const merged = await mergeDecodedAudioBuffers(decodedClips, targetRate, channels);
+      let dspChannels = merged.channelData;
+      if (gainPercent !== 100) dspChannels = applyAudioGain(dspChannels, gainPercent);
+      if (fadeInSec > 0 || fadeOutSec > 0) {
+        dspChannels = applyAudioFade(dspChannels, merged.sampleRate, fadeInSec, fadeOutSec);
       }
+      const wavBuffer = encodeWavFromChannels(dspChannels, merged.sampleRate, 16);
+      const blob = new Blob([wavBuffer], { type: 'audio/wav' });
+      const previewUrl = urlManagerRef.current!.create(blob);
+      setMergedOutput({
+        blob,
+        fileName: 'toolora-merged-audio.wav',
+        durationSeconds: merged.duration,
+        sampleRate: merged.sampleRate,
+        channels: merged.numberOfChannels,
+        previewUrl,
+      });
+      showToast({
+        title: 'Audio clips merged locally',
+        description: `Merged ${decodedClips.length} tracks (${formatMediaTime(merged.duration)}) into a single WAV file.`,
+        variant: 'success',
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Audio conversion failed.');
+      setMergeError(err instanceof Error ? err.message : 'Unable to merge audio clips.');
     } finally {
-      setBusy(false);
+      setMerging(false);
     }
-  };
-
-  const handleDownloadZip = async () => {
-    if (outputs.length === 0) return;
-    const { blob, fileName } = await createZipFromOutputs(
-      outputs.map((out) => ({
-        id: out.id,
-        label: out.fileName,
-        fileName: out.fileName,
-        mimeType: out.mimeType,
-        kind: 'file',
-        blob: out.blob,
-        sizeBytes: out.sizeBytes,
-      })),
-      'toolora-converted-audio.zip',
-    );
-    downloadBlob(blob, fileName);
   };
 
   return (
@@ -210,9 +165,9 @@ export default function AudioConverterTool({ tool }: ToolWorkspaceProps) {
                 detail: capabilities.hasAudioContext ? 'MP3/WAV/OGG/AAC/FLAC' : 'Unavailable',
               },
               {
-                label: 'PCM WAV Export',
+                label: 'PCM WAV & Multi-Clip Merge',
                 supported: true,
-                detail: 'Instant offline 16/32-bit',
+                detail: 'Instant offline 16/32-bit + DSP',
               },
               {
                 label: 'Browser Compressed Export',
@@ -224,62 +179,54 @@ export default function AudioConverterTool({ tool }: ToolWorkspaceProps) {
                     .join(', ') || 'WAV only in this browser',
               },
             ]}
-            warning="Toolora performs real audio decoding and re-encoding locally—never fake file renaming. WAV exports run instantaneously offline. Compressed browser formats (WebM/OGG/M4A via MediaRecorder) encode at real-time playback speed. MP3 encoding is intentionally omitted because browsers do not provide a native MP3 encoder."
+            warning="Toolora performs real audio decoding, gain/fade DSP, multi-clip concatenation, and re-encoding locally—never fake file renaming. WAV exports run instantaneously offline. MP3 encoding is intentionally omitted because browsers do not provide a native MP3 encoder."
           />
 
           <FileUploader
-            files={files}
-            onFilesSelected={handleFilesSelected}
-            onRemoveFile={handleRemoveFile}
-            onClearAll={handleClearAll}
+            files={batch.items.map((item) => item.fileItem)}
+            onFilesSelected={(incoming) => void batch.addFiles(incoming)}
+            onRemoveFile={(id) => batch.removeItem(id)}
+            onClearAll={() => {
+              batch.clearAll();
+              setMergedOutput(null);
+              setMergeError(null);
+            }}
             validationRules={AUDIO_VALIDATION}
-            validationErrors={validationErrors.map((msg) => ({
-              code: 'UNSUPPORTED_MIME',
-              message: msg,
-            }))}
-            validationWarnings={validationWarnings}
+            validationErrors={batch.validationErrors}
+            validationWarnings={batch.validationWarnings}
             multiple
-            title="Drop audio files here (up to 10 files, 100 MB each)"
-            description="Supports browser-decodable MP3, WAV, OGG, M4A/AAC, FLAC, and WebM audio. Processed 100% locally."
+            title="Drop audio files here (up to 12 files, 100 MB each)"
+            description="Supports batch conversion, gain/fade DSP, and merging multiple tracks into a single WAV locally."
           />
 
-          {/* Conversion Controls */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/70">
+          <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/70">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <label
-                  htmlFor="audio-format"
-                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                >
+                <label htmlFor="audio-format" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Output Format
                 </label>
                 <select
                   id="audio-format"
                   value={selectedFormat?.id ?? 'wav-pcm16'}
                   onChange={(e) => setSelectedFormatId(e.target.value)}
-                  disabled={busy}
+                  disabled={batch.isRunning || merging}
                   className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 >
                   {formats.map((fmt) => (
-                    <option key={fmt.id} value={fmt.id}>
-                      {fmt.label}
-                    </option>
+                    <option key={fmt.id} value={fmt.id}>{fmt.label}</option>
                   ))}
                 </select>
               </div>
 
               <div>
-                <label
-                  htmlFor="audio-sample-rate"
-                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                >
+                <label htmlFor="audio-sample-rate" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Sample Rate
                 </label>
                 <select
                   id="audio-sample-rate"
                   value={sampleRate}
                   onChange={(e) => setSampleRate(Number(e.target.value))}
-                  disabled={busy}
+                  disabled={batch.isRunning || merging}
                   className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 >
                   <option value={0}>Keep Original</option>
@@ -292,17 +239,14 @@ export default function AudioConverterTool({ tool }: ToolWorkspaceProps) {
               </div>
 
               <div>
-                <label
-                  htmlFor="audio-channels"
-                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                >
+                <label htmlFor="audio-channels" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Channels
                 </label>
                 <select
                   id="audio-channels"
                   value={channels}
                   onChange={(e) => setChannels(e.target.value as 'original' | 'mono' | 'stereo')}
-                  disabled={busy}
+                  disabled={batch.isRunning || merging}
                   className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 >
                   <option value="original">Keep Original</option>
@@ -313,17 +257,14 @@ export default function AudioConverterTool({ tool }: ToolWorkspaceProps) {
 
               {selectedFormat?.supportsBitrate ? (
                 <div>
-                  <label
-                    htmlFor="audio-bitrate"
-                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                  >
+                  <label htmlFor="audio-bitrate" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                     Target Bitrate
                   </label>
                   <select
                     id="audio-bitrate"
                     value={bitrateKbps}
                     onChange={(e) => setBitrateKbps(Number(e.target.value))}
-                    disabled={busy}
+                    disabled={batch.isRunning || merging}
                     className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   >
                     <option value={64}>64 kbps (Voice)</option>
@@ -341,93 +282,131 @@ export default function AudioConverterTool({ tool }: ToolWorkspaceProps) {
               )}
             </div>
 
-            {selectedFormat && (
-              <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-                {selectedFormat.description}
-              </p>
-            )}
+            <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-3 sm:grid-cols-3 dark:border-slate-800">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <span className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1"><Sliders className="h-3.5 w-3.5" aria-hidden="true" /> Volume Gain</span>
+                  <span className="font-mono">{gainPercent}%</span>
+                </span>
+                <input
+                  aria-label="Audio gain percent"
+                  type="range"
+                  min={0}
+                  max={200}
+                  step={5}
+                  value={gainPercent}
+                  onChange={(e) => setGainPercent(Number(e.target.value))}
+                  disabled={batch.isRunning || merging}
+                  className="mt-1.5 w-full accent-indigo-600"
+                />
+              </label>
 
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                disabled={files.length === 0 || busy || !capabilities.hasAudioContext}
-                onClick={() => void handleConvert()}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-indigo-700 px-5 text-xs font-semibold text-white transition-colors hover:bg-indigo-800 disabled:opacity-50 dark:bg-indigo-600 dark:hover:bg-indigo-500"
-              >
-                <Music className="h-4 w-4" aria-hidden="true" />
-                {busy
-                  ? 'Converting Audio...'
-                  : `Convert ${files.length > 1 ? `${files.length} Files` : 'Audio'}`}
-              </button>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Fade-In (seconds)
+                <input
+                  aria-label="Fade-in seconds"
+                  type="number"
+                  min={0}
+                  max={30}
+                  step={0.25}
+                  value={fadeInSec}
+                  onChange={(e) => setFadeInSec(Math.max(0, Number(e.target.value) || 0))}
+                  disabled={batch.isRunning || merging}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+                />
+              </label>
 
-              {outputs.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => void handleDownloadZip()}
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                >
-                  <Package className="h-4 w-4" aria-hidden="true" />
-                  Download All as ZIP ({outputs.length})
-                </button>
-              )}
-
-              {(files.length > 0 || outputs.length > 0) && !busy && (
-                <button
-                  type="button"
-                  onClick={handleClearAll}
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  Reset
-                </button>
-              )}
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Fade-Out (seconds)
+                <input
+                  aria-label="Fade-out seconds"
+                  type="number"
+                  min={0}
+                  max={30}
+                  step={0.25}
+                  value={fadeOutSec}
+                  onChange={(e) => setFadeOutSec(Math.max(0, Number(e.target.value) || 0))}
+                  disabled={batch.isRunning || merging}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+                />
+              </label>
             </div>
+
+            {batch.items.length >= 2 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  Combine all {batch.items.length} queued clips sequentially into one continuous WAV track.
+                </p>
+                <button
+                  type="button"
+                  disabled={merging || batch.isRunning || !capabilities.hasAudioContext}
+                  onClick={() => void handleMergeClips()}
+                  className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-indigo-300 bg-indigo-50 px-3.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-200"
+                >
+                  <Combine className="h-3.5 w-3.5" aria-hidden="true" />
+                  {merging ? 'Merging Clips...' : `Merge ${batch.items.length} Clips to WAV`}
+                </button>
+              </div>
+            )}
           </div>
 
-          {busy && (
-            <MediaProgressBar
-              percent={progress.percent}
-              message={progress.message}
-              onCancel={() => abortRef.current?.abort()}
-            />
+          <BatchQueuePanel
+            items={batch.items}
+            summary={batch.summary}
+            isRunning={batch.isRunning}
+            isZipping={batch.isZipping}
+            batchError={batch.batchError}
+            onRun={() => void batch.runQueue()}
+            onCancel={batch.cancelQueue}
+            onRetryItem={(id) => void batch.retryItem(id)}
+            onRetryFailed={() => void batch.retryFailed()}
+            onRemoveItem={batch.removeItem}
+            onClearAll={batch.clearAll}
+            onDownloadItem={batch.downloadItem}
+            onDownloadAllZip={() => void batch.downloadAllZip()}
+            actionLabel={batch.items.length > 1 ? `Convert ${batch.items.length} Files` : 'Convert Audio'}
+          />
+
+          {batch.items.some((item) => item.status === 'completed' && item.output?.objectUrl) && (
+            <div className="space-y-3">
+              <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <Music className="h-3.5 w-3.5" aria-hidden="true" /> Converted Audio Previews
+              </p>
+              {batch.items
+                .filter((item) => item.status === 'completed' && item.output?.objectUrl)
+                .map((item) => (
+                  <div key={item.id} className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900/70">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-900 dark:text-white">{item.output!.fileName}</span>
+                      <span className="font-mono text-[11px] text-slate-500">{item.output!.summary}</span>
+                    </div>
+                    <audio controls src={item.output!.objectUrl} className="mt-2 w-full" />
+                  </div>
+                ))}
+            </div>
           )}
 
-          {error && <DevErrorBanner title="Audio Conversion Error" message={error} />}
-
-          {outputs.length > 0 && (
+          {mergeError && <DevErrorBanner title="Audio Merge Error" message={mergeError} />}
+          {mergedOutput && (
             <div className="space-y-3">
               <DevSuccessBanner
-                title="Converted audio ready"
-                detail={`${outputs.length} converted file${outputs.length === 1 ? '' : 's'} verified and ready for download.`}
+                title="Merged WAV ready"
+                detail={`${mergedOutput.fileName} · ${formatMediaTime(mergedOutput.durationSeconds)} · ${mergedOutput.sampleRate.toLocaleString()} Hz · ${formatFileSize(mergedOutput.blob.size)}`}
               />
-              {outputs.map((out) => (
-                <div
-                  key={out.id}
-                  className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/70"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                        {out.fileName}
-                      </p>
-                      <p className="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400">
-                        Duration: {formatMediaTime(out.durationSeconds)} · {out.sampleRate.toLocaleString()} Hz ·{' '}
-                        {out.numberOfChannels === 1 ? 'Mono' : 'Stereo'} · {formatFileSize(out.sourceSize)} →{' '}
-                        {formatFileSize(out.sizeBytes)}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => downloadBlob(out.blob, out.fileName)}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-indigo-700 px-3.5 text-xs font-semibold text-white hover:bg-indigo-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
-                    >
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      Download
-                    </button>
-                  </div>
-                  <audio controls src={out.previewUrl} className="mt-3 w-full" />
+              <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/70">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-sm font-semibold text-slate-900 dark:text-white">{mergedOutput.fileName}</span>
+                  <button
+                    type="button"
+                    onClick={() => downloadBlob(mergedOutput.blob, mergedOutput.fileName)}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-indigo-700 px-3.5 text-xs font-semibold text-white hover:bg-indigo-800 dark:bg-indigo-600"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    Download Merged WAV
+                  </button>
                 </div>
-              ))}
+                <audio controls src={mergedOutput.previewUrl} className="mt-3 w-full" />
+              </div>
             </div>
           )}
         </div>

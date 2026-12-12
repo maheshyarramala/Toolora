@@ -1,3 +1,5 @@
+export { BatchQueuePanel } from './BatchQueuePanel';
+export type { BatchQueuePanelProps } from './BatchQueuePanel';
 export { FileUploader } from './FileUploader';
 export type { FileUploaderProps } from './FileUploader';
 export { OutputPanel } from './OutputPanel';

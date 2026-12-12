@@ -1,13 +1,27 @@
+import { Download } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { CurrencySelect } from '../../components/business/BusinessDocShared';
 import { ToolWorkspace } from '../../components/engine/ToolWorkspace';
-import { formatMoneyFromMinor, type CurrencyCode } from '../../services/business/moneyMath';
+import {
+  formatMoneyFromMinor,
+  fromMinorUnits,
+  type CurrencyCode,
+} from '../../services/business/moneyMath';
 import {
   calcCompoundInterest,
+  calcInflationAdjustedMinor,
   COMPOUND_FREQUENCY_MAP,
   type CompoundFrequency,
 } from '../../services/calculators/financialCalculators';
+import { serializeCsv } from '../../services/data/csvCoreService';
+import { downloadBlob } from '../../services/fileService';
 import type { ToolDefinition } from '../../types/tool';
+
+const INVEST_PRESETS = [
+  { label: 'SIP Starter', principal: '2500', contrib: '200', rate: '10', years: '10', frequency: 'monthly' as const },
+  { label: 'Long-Term Wealth', principal: '10000', contrib: '500', rate: '9', years: '20', frequency: 'monthly' as const },
+  { label: 'Lump-Sum FD', principal: '25000', contrib: '0', rate: '7.2', years: '5', frequency: 'quarterly' as const },
+];
 
 export default function CompoundInterestCalculatorTool({ tool }: { tool: ToolDefinition }) {
   const [currency, setCurrency] = useState<CurrencyCode>('USD');
@@ -16,6 +30,7 @@ export default function CompoundInterestCalculatorTool({ tool }: { tool: ToolDef
   const [years, setYears] = useState('10');
   const [frequency, setFrequency] = useState<CompoundFrequency>('monthly');
   const [monthlyContribution, setMonthlyContribution] = useState('250');
+  const [inflationRate, setInflationRate] = useState('3');
 
   const result = useMemo(
     () =>
@@ -29,7 +44,52 @@ export default function CompoundInterestCalculatorTool({ tool }: { tool: ToolDef
     [principal, rate, years, frequency, monthlyContribution],
   );
 
+  const realFinalMinor = useMemo(
+    () =>
+      calcInflationAdjustedMinor(
+        result.finalBalanceMinor,
+        Number(inflationRate) || 0,
+        Number(years) || 0,
+      ),
+    [result.finalBalanceMinor, inflationRate, years],
+  );
+
+  const scenarios = useMemo(() => {
+    const baseRate = Number(rate) || 0;
+    const list = [
+      { label: 'Conservative', delta: -2, rate: Math.max(0, baseRate - 2) },
+      { label: 'Expected', delta: 0, rate: baseRate },
+      { label: 'Optimistic', delta: 2, rate: Math.min(100, baseRate + 2) },
+    ];
+    return list.map((s) => ({
+      ...s,
+      calc: calcCompoundInterest({
+        principal: Number(principal) || 0,
+        annualRatePercent: s.rate,
+        years: Number(years) || 0,
+        frequency,
+        monthlyContribution: Number(monthlyContribution) || 0,
+      }),
+    }));
+  }, [principal, rate, years, frequency, monthlyContribution]);
+
   const maxBalance = Math.max(1, result.finalBalanceMinor);
+
+  const exportCsv = () => {
+    if (!result.valid) return;
+    const inf = Number(inflationRate) || 0;
+    const csv = serializeCsv(
+      ['Year', 'Contributed', 'Compound Interest', 'Nominal Balance', `Real Value (${inf}% Inflation)`],
+      result.yearlyBreakdown.map((pt) => [
+        String(pt.year),
+        fromMinorUnits(pt.contributedMinor).toFixed(2),
+        fromMinorUnits(pt.interestMinor).toFixed(2),
+        fromMinorUnits(pt.balanceMinor).toFixed(2),
+        fromMinorUnits(calcInflationAdjustedMinor(pt.balanceMinor, inf, pt.year)).toFixed(2),
+      ]),
+    );
+    downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'compound-interest-projection.csv');
+  };
 
   return (
     <ToolWorkspace
@@ -41,10 +101,43 @@ export default function CompoundInterestCalculatorTool({ tool }: { tool: ToolDef
         setYears('10');
         setFrequency('monthly');
         setMonthlyContribution('250');
+        setInflationRate('3');
       }}
     >
       <div className="space-y-5">
-        <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-800 dark:bg-slate-900/70">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-slate-500">Presets:</span>
+            {INVEST_PRESETS.map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => {
+                  setPrincipal(p.principal);
+                  setMonthlyContribution(p.contrib);
+                  setRate(p.rate);
+                  setYears(p.years);
+                  setFrequency(p.frequency);
+                }}
+                className="min-h-[32px] rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          {result.valid && (
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800 dark:bg-slate-900/70">
           <div>
             <label htmlFor="ci-principal" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
               Initial Principal
@@ -120,6 +213,21 @@ export default function CompoundInterestCalculatorTool({ tool }: { tool: ToolDef
               ))}
             </select>
           </div>
+          <div>
+            <label htmlFor="ci-inflation" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Expected Annual Inflation (%)
+            </label>
+            <input
+              id="ci-inflation"
+              type="number"
+              min="0"
+              max="50"
+              step="0.25"
+              value={inflationRate}
+              onChange={(e) => setInflationRate(e.target.value)}
+              className="mt-1 min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-3 font-mono text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            />
+          </div>
           <CurrencySelect id="ci-currency" value={currency} onChange={setCurrency} />
         </div>
 
@@ -129,7 +237,7 @@ export default function CompoundInterestCalculatorTool({ tool }: { tool: ToolDef
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/70">
                 <p className="text-xs font-semibold text-slate-500">Total Contributed</p>
                 <p className="mt-1 font-mono text-xl font-bold text-slate-900 dark:text-white">
@@ -148,6 +256,39 @@ export default function CompoundInterestCalculatorTool({ tool }: { tool: ToolDef
                   {formatMoneyFromMinor(result.finalBalanceMinor, currency)}
                 </p>
               </div>
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/60 dark:bg-amber-950/30">
+                <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
+                  Inflation-Adjusted ({Number(inflationRate) || 0}%/yr)
+                </p>
+                <p data-testid="ci-real-balance" className="mt-1 font-mono text-xl font-extrabold text-amber-950 dark:text-amber-100">
+                  {formatMoneyFromMinor(realFinalMinor, currency)}
+                </p>
+                <p className="text-[11px] text-amber-800/80 dark:text-amber-300">Today&apos;s purchasing power</p>
+              </div>
+            </div>
+
+            {/* Rate Scenario Comparison */}
+            <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-3 dark:border-slate-800 dark:bg-slate-900/70">
+              {scenarios.map((sc) => (
+                <div
+                  key={sc.label}
+                  className={`rounded-lg border p-3 ${
+                    sc.delta === 0
+                      ? 'border-indigo-300 bg-indigo-50/50 dark:border-indigo-800 dark:bg-indigo-950/30'
+                      : 'border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/40'
+                  }`}
+                >
+                  <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    {sc.label} ({sc.rate.toFixed(1)}%/yr)
+                  </p>
+                  <p className="mt-1 font-mono text-base font-bold text-slate-900 dark:text-white">
+                    {formatMoneyFromMinor(sc.calc.finalBalanceMinor, currency)}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Interest: {formatMoneyFromMinor(sc.calc.totalInterestMinor, currency)}
+                  </p>
+                </div>
+              ))}
             </div>
 
             {/* Inline SVG Growth Bar Chart */}
@@ -223,22 +364,33 @@ export default function CompoundInterestCalculatorTool({ tool }: { tool: ToolDef
                     <th className="py-2 pr-2">Year</th>
                     <th className="py-2 px-2 text-right">Contributed</th>
                     <th className="py-2 px-2 text-right">Interest</th>
-                    <th className="py-2 pl-2 text-right">Balance</th>
+                    <th className="py-2 px-2 text-right">Nominal Balance</th>
+                    <th className="py-2 pl-2 text-right">Real Value</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
-                  {result.yearlyBreakdown.map((pt) => (
-                    <tr key={pt.year}>
-                      <td className="py-1.5 pr-2 text-slate-500">Year {pt.year}</td>
-                      <td className="py-1.5 px-2 text-right">{formatMoneyFromMinor(pt.contributedMinor, currency)}</td>
-                      <td className="py-1.5 px-2 text-right text-emerald-700 dark:text-emerald-300">
-                        {formatMoneyFromMinor(pt.interestMinor, currency)}
-                      </td>
-                      <td className="py-1.5 pl-2 text-right font-semibold">
-                        {formatMoneyFromMinor(pt.balanceMinor, currency)}
-                      </td>
-                    </tr>
-                  ))}
+                  {result.yearlyBreakdown.map((pt) => {
+                    const realVal = calcInflationAdjustedMinor(
+                      pt.balanceMinor,
+                      Number(inflationRate) || 0,
+                      pt.year,
+                    );
+                    return (
+                      <tr key={pt.year}>
+                        <td className="py-1.5 pr-2 text-slate-500">Year {pt.year}</td>
+                        <td className="py-1.5 px-2 text-right">{formatMoneyFromMinor(pt.contributedMinor, currency)}</td>
+                        <td className="py-1.5 px-2 text-right text-emerald-700 dark:text-emerald-300">
+                          {formatMoneyFromMinor(pt.interestMinor, currency)}
+                        </td>
+                        <td className="py-1.5 px-2 text-right font-semibold">
+                          {formatMoneyFromMinor(pt.balanceMinor, currency)}
+                        </td>
+                        <td className="py-1.5 pl-2 text-right text-amber-700 dark:text-amber-300">
+                          {formatMoneyFromMinor(realVal, currency)}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

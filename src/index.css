@@ -90,3 +90,121 @@
   }
 }
 
+.document-studio-preview {
+  color: #1e293b;
+}
+
+.document-studio-preview h1 {
+  font-size: 1.65em;
+  font-weight: 800;
+  line-height: 1.25;
+  margin-top: 1.25em;
+  margin-bottom: 0.55em;
+  color: #0f172a;
+}
+
+.document-studio-preview h2 {
+  font-size: 1.32em;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-top: 1.2em;
+  margin-bottom: 0.45em;
+  padding-bottom: 0.2em;
+  border-bottom: 1px solid #e2e8f0;
+  color: #0f172a;
+}
+
+.document-studio-preview h3 {
+  font-size: 1.1em;
+  font-weight: 700;
+  line-height: 1.35;
+  margin-top: 1em;
+  margin-bottom: 0.35em;
+  color: #0f172a;
+}
+
+.document-studio-preview p {
+  margin-top: 0;
+  margin-bottom: 0.75em;
+}
+
+.document-studio-preview ul {
+  list-style-type: disc;
+  padding-left: 1.5em;
+  margin-bottom: 0.85em;
+}
+
+.document-studio-preview ol {
+  list-style-type: decimal;
+  padding-left: 1.5em;
+  margin-bottom: 0.85em;
+}
+
+.document-studio-preview li {
+  margin-bottom: 0.25em;
+}
+
+.document-studio-preview blockquote {
+  border-left: 3px solid #6366f1;
+  background-color: #f8fafc;
+  padding: 0.5em 0.9em;
+  margin: 0.85em 0;
+  color: #334155;
+  font-style: italic;
+}
+
+.document-studio-preview code {
+  background-color: #f1f5f9;
+  color: #0f172a;
+  padding: 0.12em 0.35em;
+  border-radius: 0.25rem;
+  font-size: 0.9em;
+}
+
+.document-studio-preview pre {
+  background-color: #0f172a;
+  color: #f8fafc;
+  padding: 0.85em 1em;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  margin: 0.85em 0;
+}
+
+.document-studio-preview pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+.document-studio-preview table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.9em 0;
+  font-size: 0.92em;
+}
+
+.document-studio-preview th,
+.document-studio-preview td {
+  border: 1px solid #cbd5e1;
+  padding: 0.45em 0.65em;
+  text-align: left;
+}
+
+.document-studio-preview th {
+  background-color: #f1f5f9;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.document-studio-preview hr {
+  border: 0;
+  border-top: 1px solid #e2e8f0;
+  margin: 1.25em 0;
+}
+
+.document-studio-preview a {
+  color: #4338ca;
+  text-decoration: underline;
+}
+
+
