@@ -78,6 +78,10 @@ describe('MemeMakerTool UI', () => {
 
     expect(screen.getByText(/drag the photo with one finger/i)).toBeInTheDocument();
     expect(screen.getByText(/pinch with two fingers to resize/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rotate slot 1 left' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rotate slot 1 right' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Flip H' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Flip V' })).toBeInTheDocument();
     expect(screen.queryByText('Zoom')).not.toBeInTheDocument();
     expect(screen.queryByText('Pan X')).not.toBeInTheDocument();
     expect(screen.queryByText('Pan Y')).not.toBeInTheDocument();
