@@ -210,7 +210,10 @@ export function MemePhotosPanel({
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-[11px] leading-relaxed text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">
+                    <strong>Adjust directly on the canvas:</strong> drag the photo with one finger (or mouse) to reposition it. Pinch with two fingers to resize the photo inside its frame. No zoom or pan sliders needed.
+                  </div>
+
                     <label className="space-y-0.5 text-[11px]">
                       <span className="flex justify-between text-slate-600 dark:text-slate-300">
                         <span>Zoom</span>
