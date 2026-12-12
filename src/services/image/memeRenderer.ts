@@ -10,6 +10,7 @@ import {
   COLLAGE_LAYOUTS,
   type MemeBadgeLayer,
   type MemeDocumentState,
+  type MemeDrawingLayer,
   type MemeLogoConfig,
   type MemePhotoSlotState,
   type MemeStickerLayer,
@@ -44,6 +45,7 @@ export interface MemeRenderOptions {
   showPlaceholders?: boolean;
   snapGuides?: { vertical?: boolean; horizontal?: boolean } | null;
   showSafeZone?: boolean;
+  draftDrawing?: MemeDrawingLayer | null;
 }
 
 export interface HighlightedTextSegment {
@@ -1005,6 +1007,61 @@ function drawSelectionOutline(
   ctx.restore();
 }
 
+function drawMemeDrawing(
+  ctx: CanvasRenderingContext2D,
+  doc: MemeDocumentState,
+  drawing: MemeDrawingLayer,
+): void {
+  const points = drawing.points;
+  if (points.length < 2) return;
+  const scale = doc.width / 1080;
+  const coords = points.map((point) => ({
+    x: Math.max(0, Math.min(1, point.x)) * doc.width,
+    y: Math.max(0, Math.min(1, point.y)) * doc.height,
+  }));
+  const first = coords[0];
+  const last = coords[coords.length - 1];
+  if (!first || !last) return;
+
+  ctx.save();
+  ctx.strokeStyle = drawing.color || '#ef4444';
+  ctx.fillStyle = drawing.color || '#ef4444';
+  ctx.lineWidth = Math.max(2, drawing.width * scale * (drawing.kind === 'highlight' ? 3 : 1));
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (drawing.kind === 'highlight') ctx.globalAlpha = 0.32;
+
+  if (drawing.kind === 'pen' || drawing.kind === 'highlight') {
+    ctx.beginPath();
+    ctx.moveTo(first.x, first.y);
+    for (const point of coords.slice(1)) ctx.lineTo(point.x, point.y);
+    ctx.stroke();
+  } else if (drawing.kind === 'rectangle') {
+    ctx.strokeRect(first.x, first.y, last.x - first.x, last.y - first.y);
+  } else if (drawing.kind === 'circle') {
+    const centerX = (first.x + last.x) / 2;
+    const centerY = (first.y + last.y) / 2;
+    const radius = Math.max(1, Math.hypot(last.x - first.x, last.y - first.y) / 2);
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (drawing.kind === 'arrow') {
+    const angle = Math.atan2(last.y - first.y, last.x - first.x);
+    const head = Math.max(16 * scale, drawing.width * scale * 4);
+    ctx.beginPath();
+    ctx.moveTo(first.x, first.y);
+    ctx.lineTo(last.x, last.y);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(last.x, last.y);
+    ctx.lineTo(last.x - head * Math.cos(angle - Math.PI / 6), last.y - head * Math.sin(angle - Math.PI / 6));
+    ctx.lineTo(last.x - head * Math.cos(angle + Math.PI / 6), last.y - head * Math.sin(angle + Math.PI / 6));
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export async function renderMemeDocumentToCanvas(
   canvas: HTMLCanvasElement,
   doc: MemeDocumentState,
@@ -1098,6 +1155,9 @@ export async function renderMemeDocumentToCanvas(
     if (sticker.hidden) continue;
     hitTargets.push(await drawStickerLayer(ctx, doc, sticker, options.imageCache));
   }
+
+  for (const drawing of doc.drawings ?? []) drawMemeDrawing(ctx, doc, drawing);
+  if (options.draftDrawing) drawMemeDrawing(ctx, doc, options.draftDrawing);
 
   const logoHit = await drawLogoLayer(ctx, doc, options.imageCache);
   if (logoHit) {
