@@ -2,11 +2,11 @@
 
 **Everything You Need. One Simple Toolkit.**
 
-Toolora is a free, privacy-first, browser-based online tools platform designed to cover 112 everyday utilities across 12 categories: PDF, Image, Developer, Data & Spreadsheets, Business, Calculators, Text, Design, QR & Barcode, Media, Security, and Productivity.
+Toolora is a free, privacy-first, browser-based online tools platform designed to cover 113 everyday utilities across 12 categories: PDF, Image, Developer, Data & Spreadsheets, Business, Calculators, Text, Design, QR & Barcode, Media, Security, and Productivity.
 
 ---
 
-## Current Status: 112 Tools Across 12 Categories — Phase 15 Advanced Data Studio Implemented — CI verification pending
+## Current Status: 113 Tools Across 12 Categories — Phase 17 PDF Redaction Studio Implemented — CI verification pending
 
 - **Phase 1 (Completed):** Brand identity, design system, light/dark/system themes, responsive homepage, header & mobile drawer, footer, global search (`Ctrl/Cmd + K`), all 12 category pages, initial 106-tool registry, recently viewed tools (`localStorage`), SEO metadata, sitemap, robots.txt, and base tests.
 - **Phase 2 (Completed):** Reusable Tool Engine (`FileUploader`, `ProcessingStatusBar`, `OutputPanel`, `ToolWorkspace`), centralized `fileValidationService` with binary magic-byte signature verification, `fileService` with sanitized filenames, Blob URL lifecycle manager (`ObjectUrlManager`), multi-file ZIP packaging (`JSZip`), 8-state `useProcessingLifecycle` hook, reusable Web Worker runner (`workerClient`, `workerProtocol`, `useWorkerTask`), and full source ESLint linting.
@@ -27,6 +27,8 @@ Toolora is a free, privacy-first, browser-based online tools platform designed t
 **Phase 15 (Advanced Data Studio — Implemented):** Advanced Data Studio (#111) now includes CSV profiling/statistics, pivot summaries and grouped charts, exact duplicate detection, whitespace cleaning, column filtering/sorting, bounded large-CSV preview, formula-safe CSV/JSON/SQL export, recursive editable JSON/XML trees, SQLite 3 table browsing and read-only SQL queries in a dedicated Web Worker (pinned sql.js WASM is fetched from cdnjs on first use), multi-sheet Excel comparison, formula source/cached-value inspection without execution, JSON-to-XLSX, and workbook-sheet/row JSON export. Limits: CSV/Excel/SQLite files up to 50 MiB; CSV up to 100,000 retained rows and 500 columns; SQLite query results capped at 1,000 displayed rows. SQLite remains read-only. See [Phase 15 implementation notes](./docs/ADVANCED_DATA_STUDIO.md).
 
 **Phase 16 (Website & SEO Studio — Implemented):** Website & SEO Studio (#112) adds meta and social tag generation with previews, robots.txt and XML sitemap builders, Schema.org JSON-LD generation/basic validation, SVG favicon creation, pasted-HTML on-page SEO checks, and keyword density/readability analysis. Processing is browser-local; no live website crawling, Search Console integration, ranking prediction, or external SEO API is claimed. See [Phase 16 implementation notes](./docs/WEBSITE_SEO_STUDIO.md).
+
+**Phase 17 (PDF Redaction Studio — Implemented):** PDF Redaction Studio (#113) adds touch/mouse redaction boxes, multi-page navigation, undo/clear controls, 150/200/300 DPI output, explicit destructive-export confirmation, progress/cancellation, and a flattened image-only PDF rebuilt after opaque black pixels are applied. The source PDF is processed locally and never uploaded. Because every page is rasterized, text search/selection, forms, links, comments, bookmarks, attachments, accessibility tags, and digital signatures are not preserved. It is not a legal certification; users must inspect every redaction before sharing. See [Phase 17 implementation notes](./docs/PDF_REDACTION_STUDIO.md).
 
 ## Core Principles
 
@@ -70,6 +72,7 @@ The static bundle is generated in `dist/`.
 ## Documentation Index
 
 
+- **Phase 17 (PDF Redaction Studio):** See [implementation notes](./docs/PDF_REDACTION_STUDIO.md) for irreversible raster redaction, trade-offs, and safety limits.
 - **Phase 16 (Website & SEO Studio):** See [implementation notes](./docs/WEBSITE_SEO_STUDIO.md) for local generators, audit scope, and limitations.
 - **Phase 15 (Advanced Data Studio):** See the completed feature set and explicit safety limits above; SQLite query execution is read-only and uses a lazily loaded browser Web Worker.
 - [`PROJECT_ARCHITECTURE.md`](./PROJECT_ARCHITECTURE.md) — Directory structure, routing, state, and how to add tools/categories.
