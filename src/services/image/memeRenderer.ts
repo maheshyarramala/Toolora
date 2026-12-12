@@ -353,19 +353,29 @@ function drawSlotDrawable(
 ): void {
   const imgW = srcW || 1;
   const imgH = srcH || 1;
+  const rotation = ((slot.rotation ?? 0) * Math.PI) / 180;
+  const absCos = Math.abs(Math.cos(rotation));
+  const absSin = Math.abs(Math.sin(rotation));
+
+  // Size against the rotated bounds, not the unrotated image rectangle.
+  // This prevents quarter-turn and diagonal rotations from exposing empty
+  // corners inside a photo slot while preserving the selected Cover/Fit mode.
+  const rotatedUnitW = imgW * absCos + imgH * absSin;
+  const rotatedUnitH = imgW * absSin + imgH * absCos;
   const scaleBase =
     slot.fit === 'contain'
-      ? Math.min(rect.w / imgW, rect.h / imgH)
-      : Math.max(rect.w / imgW, rect.h / imgH);
+      ? Math.min(rect.w / rotatedUnitW, rect.h / rotatedUnitH)
+      : Math.max(rect.w / rotatedUnitW, rect.h / rotatedUnitH);
   const zoom = Math.max(0.5, Math.min(4, slot.zoom || 1));
   const drawW = imgW * scaleBase * zoom;
   const drawH = imgH * scaleBase * zoom;
+  const rotatedW = drawW * absCos + drawH * absSin;
+  const rotatedH = drawW * absSin + drawH * absCos;
 
-  const panOffsetX = ((slot.panX || 0) / 100) * Math.max(rect.w * 0.5, Math.abs(drawW - rect.w) * 0.5);
-  const panOffsetY = ((slot.panY || 0) / 100) * Math.max(rect.h * 0.5, Math.abs(drawH - rect.h) * 0.5);
-
-  const drawX = rect.x + (rect.w - drawW) / 2 + panOffsetX;
-  const drawY = rect.y + (rect.h - drawH) / 2 + panOffsetY;
+  const panOffsetX = ((slot.panX || 0) / 100) * Math.max(rect.w * 0.5, Math.abs(rotatedW - rect.w) * 0.5);
+  const panOffsetY = ((slot.panY || 0) / 100) * Math.max(rect.h * 0.5, Math.abs(rotatedH - rect.h) * 0.5);
+  const centerX = rect.x + rect.w / 2 + panOffsetX;
+  const centerY = rect.y + rect.h / 2 + panOffsetY;
 
   const brightnessPct = Math.max(40, Math.min(180, 100 + (slot.brightness || 0)));
   const contrastPct = Math.max(40, Math.min(180, 100 + (slot.contrast || 0)));
@@ -373,11 +383,10 @@ function drawSlotDrawable(
     ctx.filter = `brightness(${brightnessPct}%) contrast(${contrastPct}%)`;
   }
 
-  const rotation = ((slot.rotation ?? 0) * Math.PI) / 180;
   const flipX = slot.flipX ? -1 : 1;
   const flipY = slot.flipY ? -1 : 1;
   ctx.save();
-  ctx.translate(drawX + drawW / 2, drawY + drawH / 2);
+  ctx.translate(centerX, centerY);
   ctx.rotate(rotation);
   ctx.scale(flipX, flipY);
   ctx.drawImage(drawable, -drawW / 2, -drawH / 2, drawW, drawH);
