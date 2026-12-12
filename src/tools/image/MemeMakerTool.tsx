@@ -188,6 +188,13 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     origX: number;
     origY: number;
     moved: boolean;
+    mode?: 'move' | 'resize-text' | 'rotate-text';
+    origFontSize?: number;
+    origRotation?: number;
+    centerX?: number;
+    centerY?: number;
+    startDistance?: number;
+    startAngle?: number;
   } | null>(null);
   const photoPointerPositionsRef = useRef<Map<number, { nx: number; ny: number }>>(new Map());
   const photoGestureRef = useRef<{
@@ -1428,6 +1435,50 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     }
 
     const targets = hitTargetsRef.current;
+    // Selected text exposes direct canvas handles: bottom-right resizes, top-center rotates.
+    if (selectedTarget?.kind === 'text') {
+      const selectedHit = targets.find((item) => item.kind === 'text' && item.id === selectedTarget.id);
+      const selectedText = doc.textLayers.find((item) => item.id === selectedTarget.id);
+      if (selectedHit && selectedText && !selectedText.locked) {
+        const px = pos.nx * doc.width;
+        const py = pos.ny * doc.height;
+        const left = selectedHit.x * doc.width;
+        const top = selectedHit.y * doc.height;
+        const width = selectedHit.w * doc.width;
+        const height = selectedHit.h * doc.height;
+        const centerX = left + width / 2;
+        const centerY = top + height / 2;
+        const handleOffset = Math.max(28, doc.width * 0.035);
+        const resizeDistance = Math.hypot(px - (left + width), py - (top + height));
+        const rotateDistance = Math.hypot(px - (left + width / 2), py - (top - handleOffset));
+        const handleTolerance = Math.max(22, doc.width * 0.02);
+        if (resizeDistance <= handleTolerance || rotateDistance <= handleTolerance) {
+          dragStateRef.current = {
+            kind: 'text',
+            id: selectedText.id,
+            mode: resizeDistance <= rotateDistance ? 'resize-text' : 'rotate-text',
+            startCanvasX: pos.nx,
+            startCanvasY: pos.ny,
+            origX: selectedText.x,
+            origY: selectedText.y,
+            origFontSize: selectedText.fontSize,
+            origRotation: selectedText.rotation ?? 0,
+            centerX,
+            centerY,
+            startDistance: Math.max(1, Math.hypot(px - centerX, py - centerY)),
+            startAngle: Math.atan2(py - centerY, px - centerX),
+            moved: false,
+          };
+          try {
+            event.currentTarget.setPointerCapture(event.pointerId);
+          } catch {
+            // Ignore synthetic pointer events in unit tests.
+          }
+          return;
+        }
+      }
+    }
+
     let matched: MemeHitTarget | null = null;
     for (let i = targets.length - 1; i >= 0; i -= 1) {
       const t = targets[i];
@@ -1571,6 +1622,24 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     const dx = pos.nx - drag.startCanvasX;
     const dy = pos.ny - drag.startCanvasY;
     if (Math.abs(dx) < 0.002 && Math.abs(dy) < 0.002 && !drag.moved) return;
+
+    if (drag.mode === 'resize-text' || drag.mode === 'rotate-text') {
+      const px = pos.nx * doc.width;
+      const py = pos.ny * doc.height;
+      if (drag.mode === 'resize-text') {
+        const distance = Math.max(1, Math.hypot(px - (drag.centerX ?? 0), py - (drag.centerY ?? 0)));
+        const scale = distance / Math.max(1, drag.startDistance ?? distance);
+        const nextFontSize = Math.max(14, Math.min(240, (drag.origFontSize ?? 48) * scale));
+        handleUpdateTextLayer(drag.id, { fontSize: nextFontSize }, false);
+      } else {
+        const angle = Math.atan2(py - (drag.centerY ?? 0), px - (drag.centerX ?? 0));
+        const delta = ((angle - (drag.startAngle ?? angle)) * 180) / Math.PI;
+        const nextRotation = ((((drag.origRotation ?? 0) + delta) % 360) + 360) % 360;
+        handleUpdateTextLayer(drag.id, { rotation: nextRotation }, false);
+      }
+      drag.moved = true;
+      return;
+    }
 
     drag.moved = true;
     let nextX = clamp01(drag.origX + dx);
