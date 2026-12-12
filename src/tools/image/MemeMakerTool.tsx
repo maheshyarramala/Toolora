@@ -7,6 +7,7 @@ import {
   Film,
   Image as ImageIcon,
   LayoutTemplate,
+  Layers,
   Music,
   Pause,
   Play,
@@ -42,6 +43,7 @@ import {
   type MemeTextLayer,
   type MemeVideoSettings,
 } from '../../services/image/memeMakerTypes';
+import { MemeLayersPanel, type MemeLayerAction } from '../../components/image/memeMaker/MemeLayersPanel';
 import {
   DEFAULT_NEWS_TICKER,
   DEFAULT_VIDEO_SETTINGS,
@@ -80,7 +82,7 @@ import { MemePhotosPanel } from '../../components/image/memeMaker/MemePhotosPane
 import { MemeTextPanel } from '../../components/image/memeMaker/MemeTextPanel';
 import { MemeBrandPanel } from '../../components/image/memeMaker/MemeBrandPanel';
 
-type InspectorTab = 'templates' | 'photos' | 'text' | 'brand';
+type InspectorTab = 'templates' | 'photos' | 'text' | 'brand' | 'layers';
 type StudioMode = 'photo' | 'video';
 
 interface HistoryState {
@@ -1205,6 +1207,56 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     [mutateDoc],
   );
 
+  const handleLayerAction = useCallback((kind: MemeHitTargetKind, id: string, action: MemeLayerAction) => {
+    if (action === 'delete') {
+      if (kind === 'text') handleDeleteTextLayer(id);
+      else if (kind === 'badge') handleDeleteBadge(id);
+      else if (kind === 'sticker') handleDeleteSticker(id);
+      else if (kind === 'logo') handleClearLogo();
+      return;
+    }
+
+    if (action === 'duplicate') {
+      const newId = generateLayerId(kind);
+      mutateDoc((prev) => {
+        if (kind === 'text') {
+          const source = prev.textLayers.find((item) => item.id === id);
+          return source ? { ...prev, textLayers: [...prev.textLayers, { ...source, id: newId, x: clamp01(source.x + 0.03), y: clamp01(source.y + 0.05), hidden: false, locked: false }] } : prev;
+        }
+        if (kind === 'badge') {
+          const source = prev.badges.find((item) => item.id === id);
+          return source ? { ...prev, badges: [...prev.badges, { ...source, id: newId, x: clamp01(source.x + 0.04), y: clamp01(source.y + 0.05), hidden: false, locked: false }] } : prev;
+        }
+        if (kind === 'sticker') {
+          const source = prev.stickers.find((item) => item.id === id);
+          return source ? { ...prev, stickers: [...prev.stickers, { ...source, id: newId, x: clamp01(source.x + 0.04), y: clamp01(source.y + 0.05), hidden: false, locked: false }] } : prev;
+        }
+        return prev;
+      }, true);
+      if (kind !== 'logo') setSelectedTarget({ kind, id: newId });
+      return;
+    }
+
+    mutateDoc((prev) => {
+      const updateList = <T extends { id: string; hidden?: boolean; locked?: boolean }>(items: T[]): T[] => {
+        const index = items.findIndex((item) => item.id === id);
+        if (index < 0) return items;
+        if (action === 'toggle-visible') return items.map((item, i) => i === index ? { ...item, hidden: !item.hidden } : item);
+        if (action === 'toggle-lock') return items.map((item, i) => i === index ? { ...item, locked: !item.locked } : item);
+        const target = action === 'move-up' ? index + 1 : index - 1;
+        if (target < 0 || target >= items.length) return items;
+        const next = [...items];
+        [next[index], next[target]] = [next[target], next[index]];
+        return next;
+      };
+      if (kind === 'text') return { ...prev, textLayers: updateList(prev.textLayers) };
+      if (kind === 'badge') return { ...prev, badges: updateList(prev.badges) };
+      if (kind === 'sticker') return { ...prev, stickers: updateList(prev.stickers) };
+      if (kind === 'logo') return { ...prev, logo: { ...prev.logo, hidden: action === 'toggle-visible' ? !prev.logo.hidden : action === 'toggle-lock' ? !prev.logo.locked : prev.logo.hidden, locked: action === 'toggle-lock' ? !prev.logo.locked : prev.logo.locked } };
+      return prev;
+    }, true);
+  }, [mutateDoc, handleDeleteTextLayer, handleDeleteBadge, handleDeleteSticker, handleClearLogo]);
+
   const handleClearLogo = useCallback(() => {
     mutateDoc(
       (prev) => ({
@@ -1383,12 +1435,18 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     }
 
     if (matched) {
+      const matchedLocked =
+        matched.kind === 'text' ? doc.textLayers.find((item) => item.id === matched?.id)?.locked :
+        matched.kind === 'badge' ? doc.badges.find((item) => item.id === matched?.id)?.locked :
+        matched.kind === 'sticker' ? doc.stickers.find((item) => item.id === matched?.id)?.locked :
+        doc.logo.locked;
       setSelectedTarget({ kind: matched.kind, id: matched.id });
       if (matched.kind === 'logo') {
         setActiveTab('brand');
       } else {
         setActiveTab('text');
       }
+      if (matchedLocked) return;
 
       let origX = matched.x + matched.w / 2;
       let origY = matched.y + matched.h / 2;
@@ -1703,6 +1761,7 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
     { id: 'photos', label: mode === 'video' ? 'Media' : 'Photos', icon: mode === 'video' ? Film : ImageIcon },
     { id: 'text', label: 'Text', icon: Type },
     { id: 'brand', label: 'Logo & Brand', icon: Shield },
+    { id: 'layers', label: 'Layers', icon: Layers },
   ];
 
   const aspectRatio = doc.width / doc.height;
@@ -2176,7 +2235,7 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
           <div
             role="tablist"
             aria-label="Meme Maker inspector tabs"
-            className="grid grid-cols-4 border-b border-slate-200 p-1.5 dark:border-slate-800"
+            className="grid grid-cols-5 border-b border-slate-200 p-1.5 dark:border-slate-800"
           >
             {inspectorTabs.map(({ id, label, icon: Icon }) => {
               const active = activeTab === id;
@@ -2248,6 +2307,15 @@ const MemeMakerTool: React.FC<ToolWorkspaceProps> = ({ tool: _tool }) => {
                 onUpdateSticker={handleUpdateSticker}
                 onDeleteSticker={handleDeleteSticker}
                 onUpdateNewsTicker={handleUpdateNewsTicker}
+              />
+            )}
+
+            {activeTab === 'layers' && (
+              <MemeLayersPanel
+                doc={doc}
+                selectedTarget={selectedTarget}
+                onSelect={setSelectedTarget}
+                onAction={handleLayerAction}
               />
             )}
 
