@@ -1,6 +1,6 @@
-# Toolora Tool Registry (112 Tools)
+# Toolora Tool Registry (113 Tools)
 
-**Phase 10–15 Summary:** `111` Available · `0` Partial · `0` Coming Soon · `12` Categories · **Advanced PDF Studio (#107)**, **Photo Editor Studio (#108)**, **Media Studio (#109)**, **Document Studio (#110)**, and **Advanced Data Studio (#111)** are available. PDF OCR downloads/caches language assets on first use; photo projects embed local image data; Media Studio uses browser-native codecs in an on-demand worker.
+**Phase 10–17 Summary:** `113` Available · `0` Partial · `0` Coming Soon · `12` Categories · **Advanced PDF Studio (#107)**, **Photo Editor Studio (#108)**, **Media Studio (#109)**, **Document Studio (#110)**, and **Advanced Data Studio (#111)** are available. PDF OCR downloads/caches language assets on first use; photo projects embed local image data; Media Studio uses browser-native codecs in an on-demand worker.
 
 | # | Category | Tool Name | Slug | Target Phase | Status |
 |---:|---|---|---|---:|---|
@@ -116,3 +116,4 @@
 | 110 | Productivity Tools | Document Studio | `document-studio` | Phase 13 | **Available** *(Markdown-based editor with letter/report/meeting/resume templates, safe text/Markdown/HTML import, sanitized preview, Markdown/TXT/HTML export, browser print-to-PDF; DOCX not supported)* |
 | 111 | Data Tools | Advanced Data Studio | `advanced-data-studio` | Phase 15 | **Available** *(CSV profiler/pivot/charts/filter/sort/clean/deduplicate; editable JSON/XML trees; SQLite WASM read-only viewer/query runner; multi-sheet Excel comparison/formula inspection; JSON↔XLSX/SQL exports; browser-local; documented size/row limits)* |
 | 112 | Developer Tools | Website & SEO Studio | website-seo-studio | Phase 16 | **Available** *(Meta/social preview, robots.txt, XML sitemap, Schema.org JSON-LD, SVG favicon, pasted-HTML audit, keyword density/readability)* |
+| 113 | PDF Tools | PDF Redaction Studio | `pdf-redaction-studio` | Phase 17 | **Available** *(Mouse/touch redaction boxes; opaque pixel redaction; rebuilds image-only pages; 150/200/300 DPI; metadata sanitized; 100-page/20MP limits; no source upload; destructive output loses text/forms/links/attachments/signatures)* |
