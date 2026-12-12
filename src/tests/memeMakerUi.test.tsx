@@ -81,8 +81,8 @@ describe('Meme Maker layer manager', () => {
       expect(onAction).toHaveBeenCalledWith('text', doc.textLayers[0].id, 'toggle-visible');
       fireEvent.click(screen.getByRole('button', { name: new RegExp(`Lock ${label.slice(0, 12)}`) }));
       expect(onAction).toHaveBeenCalledWith('text', doc.textLayers[0].id, 'toggle-lock');
-      fireEvent.click(screen.getByRole('button', { name: new RegExp(`Move ${label.slice(0, 12)} up`) }));
-      expect(onAction).toHaveBeenCalledWith('text', doc.textLayers[0].id, 'move-up');
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`Move ${label.slice(0, 12)} down`) }));
+      expect(onAction).toHaveBeenCalledWith('text', doc.textLayers[0].id, 'move-down');
       fireEvent.click(screen.getByRole('button', { name: new RegExp(`Duplicate ${label.slice(0, 12)}`) }));
       expect(onAction).toHaveBeenCalledWith('text', doc.textLayers[0].id, 'duplicate');
       fireEvent.click(screen.getByRole('button', { name: new RegExp(`Delete ${label.slice(0, 12)}`) }));
