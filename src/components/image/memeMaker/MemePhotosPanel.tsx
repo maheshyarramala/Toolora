@@ -1,9 +1,12 @@
 import { useRef } from 'react';
 import {
   ArrowLeftRight,
+  FlipHorizontal,
+  FlipVertical,
   Film,
   ImagePlus,
   RotateCcw,
+  RotateCw,
   Trash2,
   Upload,
   Volume2,
@@ -199,7 +202,7 @@ export function MemePhotosPanel({
                       onClick={() =>
                         onUpdateSlot(
                           idx,
-                          { zoom: 1, panX: 0, panY: 0, brightness: 0, contrast: 0, fit: 'cover' },
+                          { zoom: 1, rotation: 0, flipX: false, flipY: false, panX: 0, panY: 0, brightness: 0, contrast: 0, fit: 'cover' },
                           true,
                         )
                       }
@@ -208,6 +211,42 @@ export function MemePhotosPanel({
                       <RotateCcw className="h-3 w-3" />
                       <span>Reset</span>
                     </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onUpdateSlot(idx, { rotation: (((slot.rotation ?? 0) + 270) % 360) }, true)}
+                      aria-label={`Rotate slot ${idx + 1} left`}
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    >
+                      <RotateCcw className="h-3 w-3" /> Rotate left
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateSlot(idx, { rotation: (((slot.rotation ?? 0) + 90) % 360) }, true)}
+                      aria-label={`Rotate slot ${idx + 1} right`}
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    >
+                      <RotateCw className="h-3 w-3" /> Rotate right
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={Boolean(slot.flipX)}
+                      onClick={() => onUpdateSlot(idx, { flipX: !slot.flipX }, true)}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] ${slot.flipX ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300' : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}
+                    >
+                      <FlipHorizontal className="h-3 w-3" /> Flip H
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={Boolean(slot.flipY)}
+                      onClick={() => onUpdateSlot(idx, { flipY: !slot.flipY }, true)}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] ${slot.flipY ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300' : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}
+                    >
+                      <FlipVertical className="h-3 w-3" /> Flip V
+                    </button>
+                    <span className="px-1 text-[10px] text-slate-500">{((slot.rotation ?? 0) % 360)}°</span>
                   </div>
 
                   <div className="rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-[11px] leading-relaxed text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">
