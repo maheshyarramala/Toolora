@@ -373,7 +373,15 @@ function drawSlotDrawable(
     ctx.filter = `brightness(${brightnessPct}%) contrast(${contrastPct}%)`;
   }
 
-  ctx.drawImage(drawable, drawX, drawY, drawW, drawH);
+  const rotation = ((slot.rotation ?? 0) * Math.PI) / 180;
+  const flipX = slot.flipX ? -1 : 1;
+  const flipY = slot.flipY ? -1 : 1;
+  ctx.save();
+  ctx.translate(drawX + drawW / 2, drawY + drawH / 2);
+  ctx.rotate(rotation);
+  ctx.scale(flipX, flipY);
+  ctx.drawImage(drawable, -drawW / 2, -drawH / 2, drawW, drawH);
+  ctx.restore();
 
   if ('filter' in ctx) {
     ctx.filter = 'none';
