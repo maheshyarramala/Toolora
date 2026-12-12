@@ -233,6 +233,24 @@ describe('Meme Maker Services, Fonts, Templates & Renderer', () => {
     expect(ctx.strokeRect).toHaveBeenCalled();
   });
 
+  it('renders pen, arrow, circle, rectangle, and highlighter drawing layers', async () => {
+    const doc = MEME_TEMPLATES[0].createState();
+    doc.drawings = [
+      { id: 'pen-1', kind: 'pen', points: [{ x: 0.1, y: 0.1 }, { x: 0.2, y: 0.2 }, { x: 0.3, y: 0.15 }], color: '#ef4444', width: 8 },
+      { id: 'arrow-1', kind: 'arrow', points: [{ x: 0.2, y: 0.4 }, { x: 0.4, y: 0.5 }], color: '#2563eb', width: 8 },
+      { id: 'circle-1', kind: 'circle', points: [{ x: 0.5, y: 0.4 }, { x: 0.7, y: 0.6 }], color: '#16a34a', width: 8 },
+      { id: 'rect-1', kind: 'rectangle', points: [{ x: 0.1, y: 0.7 }, { x: 0.3, y: 0.9 }], color: '#a855f7', width: 8 },
+      { id: 'highlight-1', kind: 'highlight', points: [{ x: 0.4, y: 0.8 }, { x: 0.6, y: 0.82 }], color: '#facc15', width: 12 },
+    ];
+    const ctx = createMock2dContext();
+    const canvas = { width: 0, height: 0, getContext: vi.fn(() => ctx) } as unknown as HTMLCanvasElement;
+    await renderMemeDocumentToCanvas(canvas, doc, { showPlaceholders: true });
+    expect(ctx.strokeRect).toHaveBeenCalled();
+    expect(ctx.arc).toHaveBeenCalled();
+    expect(ctx.lineTo).toHaveBeenCalled();
+    expect(ctx.fill).toHaveBeenCalled();
+  });
+
   it('renders rotated text with a rotated hit box and visible resize/rotation handles', async () => {
     const doc = MEME_TEMPLATES[0].createState();
     const layer = doc.textLayers[0];
