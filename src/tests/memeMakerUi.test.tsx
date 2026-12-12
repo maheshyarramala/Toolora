@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import MemeMakerTool from '../tools/image/MemeMakerTool';
+import { MemePhotosPanel } from '../components/image/memeMaker/MemePhotosPanel';
+import { createEmptySlot } from '../services/image/memeTemplates';
 import { getToolBySlug } from '../registry/toolRegistry';
 import { clearMemeBrandKit, loadMemeBrandKit } from '../services/image/memeStorage';
 
@@ -52,6 +54,36 @@ function stubCanvas2d(): void {
 }
 
 describe('MemeMakerTool UI', () => {
+  it('replaces photo zoom and pan sliders with direct canvas touch instructions', () => {
+    const slot = {
+      ...createEmptySlot(0, 'Main Photo'),
+      imageDataUrl: 'data:image/png;base64,AA==',
+      fileName: 'meme-photo.png',
+      naturalWidth: 1200,
+      naturalHeight: 800,
+    };
+
+    render(
+      <MemePhotosPanel
+        mode="photo"
+        slots={[slot]}
+        isUploading={false}
+        onUploadSingleSlot={vi.fn()}
+        onUploadMultipleSlots={vi.fn()}
+        onUpdateSlot={vi.fn()}
+        onClearSlot={vi.fn()}
+        onSwapSlots={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/drag the photo with one finger/i)).toBeInTheDocument();
+    expect(screen.getByText(/pinch with two fingers to resize/i)).toBeInTheDocument();
+    expect(screen.queryByText('Zoom')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pan X')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pan Y')).not.toBeInTheDocument();
+  });
+
+
   beforeEach(() => {
     stubCanvas2d();
     clearMemeBrandKit();
