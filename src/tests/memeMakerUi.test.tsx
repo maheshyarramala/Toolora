@@ -316,7 +316,7 @@ describe('MemeMakerTool UI', () => {
     expect(safeZoneBtn).toHaveAttribute('aria-pressed', 'true');
 
     // Switch to Movie Review & Rating template (1080x1350)
-    fireEvent.click(screen.getByRole('button', { name: /సినిమా రివ్యూ/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Apply template సినిమా రివ్యూ/i }));
     expect(screen.getByText('1080 × 1350px')).toBeInTheDocument();
 
     // Open Text tab and test offline English -> Telugu transliteration
@@ -364,7 +364,7 @@ describe('MemeMakerTool UI', () => {
     expect(screen.getByLabelText('Video export format')).toBeInTheDocument();
 
     // Switch to Video Breaking News with Scrolling Ticker (1080x1080)
-    fireEvent.click(screen.getByRole('button', { name: /Live Breaking News/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Apply template .*Live Breaking News/i }));
     expect(screen.getByText('1080 × 1080px')).toBeInTheDocument();
 
     // Switch export target to Animated GIF
