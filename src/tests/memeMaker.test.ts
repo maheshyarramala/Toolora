@@ -221,6 +221,45 @@ describe('Meme Maker Services, Fonts, Templates & Renderer', () => {
     expect(ctx.strokeRect).toHaveBeenCalled();
   });
 
+  it('renders rotated text with a rotated hit box and visible resize/rotation handles', async () => {
+    const doc = MEME_TEMPLATES[0].createState();
+    const layer = doc.textLayers[0];
+    expect(layer).toBeDefined();
+    if (!layer) return;
+
+    const plainCtx = createMock2dContext();
+    const plainCanvas = {
+      width: 0,
+      height: 0,
+      getContext: vi.fn(() => plainCtx),
+    } as unknown as HTMLCanvasElement;
+    const plainHits = await renderMemeDocumentToCanvas(plainCanvas, doc, {
+      selectedTarget: { kind: 'text', id: layer.id },
+      showPlaceholders: true,
+    });
+    const plainHit = plainHits.find((hit) => hit.kind === 'text' && hit.id === layer.id);
+    expect(plainHit).toBeDefined();
+
+    layer.rotation = 45;
+    const rotatedCtx = createMock2dContext();
+    const rotatedCanvas = {
+      width: 0,
+      height: 0,
+      getContext: vi.fn(() => rotatedCtx),
+    } as unknown as HTMLCanvasElement;
+    const rotatedHits = await renderMemeDocumentToCanvas(rotatedCanvas, doc, {
+      selectedTarget: { kind: 'text', id: layer.id },
+      showPlaceholders: true,
+    });
+    const rotatedHit = rotatedHits.find((hit) => hit.kind === 'text' && hit.id === layer.id);
+
+    expect(rotatedCtx.rotate).toHaveBeenCalledWith(Math.PI / 4);
+    expect(rotatedHit).toBeDefined();
+    expect(rotatedHit!.w).toBeGreaterThan(plainHit!.w);
+    expect(rotatedHit!.h).toBeGreaterThan(plainHit!.h);
+    expect(rotatedCtx.arc).toHaveBeenCalled();
+  });
+
   it('saves, loads, and clears the local Brand Kit cleanly', () => {
     expect(loadMemeBrandKit()).toBeNull();
     const saved = saveMemeBrandKit({
