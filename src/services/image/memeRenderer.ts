@@ -912,7 +912,7 @@ async function drawLogoLayer(
   imageCache?: Map<string, HTMLImageElement>,
 ): Promise<MemeHitTarget | null> {
   const logo = doc.logo;
-  if (!logo.imageDataUrl) return null;
+  if (!logo.imageDataUrl || logo.hidden) return null;
 
   const img = await loadCachedImage(logo.imageDataUrl, imageCache);
   if (!img) return null;
@@ -1045,10 +1045,12 @@ export async function renderMemeDocumentToCanvas(
   const hitTargets: MemeHitTarget[] = [];
 
   for (const badge of doc.badges) {
+    if (badge.hidden) continue;
     hitTargets.push(drawBadgeLayer(ctx, doc, badge));
   }
 
   for (const layer of doc.textLayers) {
+    if (layer.hidden) continue;
     // Respect optional timed caption windows when playing/exporting video
     if (options.currentTimeSec !== undefined) {
       if (typeof layer.startSec === 'number' && currentTimeSec < layer.startSec) {
@@ -1062,6 +1064,7 @@ export async function renderMemeDocumentToCanvas(
   }
 
   for (const sticker of doc.stickers) {
+    if (sticker.hidden) continue;
     hitTargets.push(await drawStickerLayer(ctx, doc, sticker, options.imageCache));
   }
 
